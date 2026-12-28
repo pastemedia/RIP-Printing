@@ -1,0 +1,303 @@
+[
+  {
+    "file": "01-AJ_HS_I3200_ECO1_wave1_2pass 360x1200 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-HS-ECO-1.8M-I3200.zip",
+    "sha256": "78b6293e4249f850c4fd0af8baf1080101a2363136f933c9d00636cc9b6864a1",
+    "passes": 2
+  },
+  {
+    "file": "02-AJ_HS_I3200_ECO1_wave1_3pass 360x1800 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-HS-ECO-1.8M-I3200.zip",
+    "sha256": "23238d543e263a1b89fa5d3ddf94bfbbefdf36306d6bdb9321f1e5906a1c6b49",
+    "passes": 3
+  },
+  {
+    "file": "03-AJ_HS_I3200_ECO1_wave1_4pass 360x2400 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-HS-ECO-1.8M-I3200.zip",
+    "sha256": "fdd436be27b17587c05f790eb18e28227999b1b86c2e0f34c2413f014200b024",
+    "passes": 4
+  },
+  {
+    "file": "04-AJ_HS_I3200_ECO1_wave1_6pass 360x3600 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-HS-ECO-1.8M-I3200.zip",
+    "sha256": "c42d4818d2ea8af074f97d251d35416c82e5329b44eed752405317ddbe29fbf7",
+    "passes": 6
+  },
+  {
+    "file": "05-AJ_SY_XP600_ECO_4PASS 360x720 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-SY-ECO-1.8M-XP600.zip",
+    "sha256": "fbce14b78198af69c27449c51fa9132e8cd4e8cd6c30d281903401753ce47a38",
+    "passes": 4
+  },
+  {
+    "file": "06-AJ_SY_XP600_ECO_6PASS 360x1080 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-SY-ECO-1.8M-XP600.zip",
+    "sha256": "164b92a50c961f2104122952b44d8c8600c5c93e6f4df1bb6d2fc42ffd451463",
+    "passes": 6
+  },
+  {
+    "file": "07-AJ_SY_XP600_ECO_8PASS 720x720 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-SY-ECO-1.8M-XP600.zip",
+    "sha256": "752a1b830c5da5a9cda25ac7f51f8fbce65fc04abfa4292d11bf914061726fd2",
+    "passes": 8
+  },
+  {
+    "file": "08-AJ_SY_XP600_ECO_High_4pass 360x720 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-SY-ECO-1.8M-XP600.zip",
+    "sha256": "df713dffcabcd7008ec76d3e1defd39372d7c747c14c6d98543356eae0a00bb2",
+    "passes": 4
+  },
+  {
+    "file": "09-AJ_SY_XP600_ECO_High_6PASS 360x1080 .icc",
+    "mode": "Eco-solvent",
+    "source": "1H-SY-ECO-1.8M-XP600.zip",
+    "sha256": "a53dcbf125b2e77ace834fc9d2d085d1de335c1fe7cc9f32bd44977f61a729d2",
+    "passes": 6
+  },
+  {
+    "file": "10-AJ_BYHX_I3200_ECO_NEW2_4PASS 720x1200 .icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-1.8M-I3200.zip",
+    "sha256": "0a968f4d6553979c4a86d2b07250cbb46ff9724023456f9a5cec16dacdfb9c4f",
+    "passes": 4
+  },
+  {
+    "file": "11-AJ_BYHX_I3200_ECO_NEW2_6PASS 720x1800 .icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-1.8M-I3200.zip",
+    "sha256": "cb68b1261b2b66628b50f0d783619415550e2fc60fc59f9df628ac00bb8d2c14",
+    "passes": 6
+  },
+  {
+    "file": "12-AJ_BYHX_I3200_ECO_PVC_4PASS 360x2400.icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-1.8M-I3200.zip",
+    "sha256": "ee4325ec7e795cd048e9016df224c11c8204d0ce9ffa8a9fdc542bf85d350ccf",
+    "passes": 4
+  },
+  {
+    "file": "13-AJ_BYHX_I3200_ECO_PVC_6PASS 360x3600 .icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-1.8M-I3200.zip",
+    "sha256": "b1120094c82e2bc9abb13b232827123c1243e7977bc4e372e87ceb0e0288d4e9",
+    "passes": 6
+  },
+  {
+    "file": "14-AJ_BYHX_I3200_ECO_new1_2pass 360x1200.icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-1.8M-I3200.zip",
+    "sha256": "847aac55a8eb2e92e4bec793bb3c7101f463e32e036e62ce7b072b653eea7a67",
+    "passes": 2
+  },
+  {
+    "file": "15-AJ_BYHX_I3200_ECO_new1_3pass 360x1800.icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-1.8M-I3200.zip",
+    "sha256": "79d3a2c776517fcd3f24ce63436635111db17cd69d124b288e8efa952dd4a421",
+    "passes": 3
+  },
+  {
+    "file": "16-AJ_BYHX_I3200_ECO_new1_4pass 360x2400 .icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-1.8M-I3200.zip",
+    "sha256": "1c38fff1d8d652411b76961f2511a89147f80c2a90011038be34dfc7a8ba7ba2",
+    "passes": 4
+  },
+  {
+    "file": "17-AJ_BYHX_I3200_ECO_new1_6pass 360x3600.icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-1.8M-I3200.zip",
+    "sha256": "84ea3e2cb27fad55ec2f764f5f5818fec99cd6468894d4d340177dd3a146d98f",
+    "passes": 6
+  },
+  {
+    "file": "18-AJ_BYHX_I3200_ECO_NEW2_4PASS 720x1200 .icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-3.2-m-I3200.zip",
+    "sha256": "0a968f4d6553979c4a86d2b07250cbb46ff9724023456f9a5cec16dacdfb9c4f",
+    "passes": 4
+  },
+  {
+    "file": "19-AJ_BYHX_I3200_ECO_NEW2_6PASS 720x1800 .icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-3.2-m-I3200.zip",
+    "sha256": "cb68b1261b2b66628b50f0d783619415550e2fc60fc59f9df628ac00bb8d2c14",
+    "passes": 6
+  },
+  {
+    "file": "20-AJ_BYHX_I3200_ECO_PVC_4PASS 360x2400.icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-3.2-m-I3200.zip",
+    "sha256": "ee4325ec7e795cd048e9016df224c11c8204d0ce9ffa8a9fdc542bf85d350ccf",
+    "passes": 4
+  },
+  {
+    "file": "21-AJ_BYHX_I3200_ECO_PVC_6PASS 360x3600 .icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-3.2-m-I3200.zip",
+    "sha256": "b1120094c82e2bc9abb13b232827123c1243e7977bc4e372e87ceb0e0288d4e9",
+    "passes": 6
+  },
+  {
+    "file": "22-AJ_BYHX_I3200_ECO_new1_2pass 360x1200.icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-3.2-m-I3200.zip",
+    "sha256": "847aac55a8eb2e92e4bec793bb3c7101f463e32e036e62ce7b072b653eea7a67",
+    "passes": 2
+  },
+  {
+    "file": "23-AJ_BYHX_I3200_ECO_new1_3pass 360x1800.icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-3.2-m-I3200.zip",
+    "sha256": "79d3a2c776517fcd3f24ce63436635111db17cd69d124b288e8efa952dd4a421",
+    "passes": 3
+  },
+  {
+    "file": "24-AJ_BYHX_I3200_ECO_new1_4pass 360x2400 .icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-3.2-m-I3200.zip",
+    "sha256": "1c38fff1d8d652411b76961f2511a89147f80c2a90011038be34dfc7a8ba7ba2",
+    "passes": 4
+  },
+  {
+    "file": "25-AJ_BYHX_I3200_ECO_new1_6pass 360x3600.icc",
+    "mode": "Eco-solvent",
+    "source": "2H-BYHX-ECO-3.2-m-I3200.zip",
+    "sha256": "84ea3e2cb27fad55ec2f764f5f5818fec99cd6468894d4d340177dd3a146d98f",
+    "passes": 6
+  },
+  {
+    "file": "26-AJ_BYHX_I3200_SUB1_2PASS 360x1200 .icc",
+    "mode": "Sublimation",
+    "source": "2H-BYHX-SUB-1.8M-I3200.zip",
+    "sha256": "fca47bcc5d7fb201a51eade1423d2fee99625eb13a69f37f08f52557ffdcf7b8",
+    "passes": 2
+  },
+  {
+    "file": "27-AJ_BYHX_I3200_SUB1_3PASS 360x1800 .icc",
+    "mode": "Sublimation",
+    "source": "2H-BYHX-SUB-1.8M-I3200.zip",
+    "sha256": "7b8a77487b78034a6065a077de0854ef6b00e9a80e38a4a53726e57a1f440436",
+    "passes": 3
+  },
+  {
+    "file": "28-AJ_BYHX_I3200_SUB1_4PASS 360x2400 .icc",
+    "mode": "Sublimation",
+    "source": "2H-BYHX-SUB-1.8M-I3200.zip",
+    "sha256": "8f1ac0c53093221ddaa45ac80697a3a6b97f3cc0e6f4981406c85c04f645eb56",
+    "passes": 4
+  },
+  {
+    "file": "29-AJ_BYHX_I3200_SUB_2PASS 360x1200 .icc",
+    "mode": "Sublimation",
+    "source": "2H-BYHX-SUB-1.8M-I3200.zip",
+    "sha256": "51980c331bf27a25cebd6a31c7cce52084a6ee3903dbbe5b360a31e6e6109dcb",
+    "passes": 2
+  },
+  {
+    "file": "30-AJ_BYHX_I3200_SUB_3PASS 360x1800 .icc",
+    "mode": "Sublimation",
+    "source": "2H-BYHX-SUB-1.8M-I3200.zip",
+    "sha256": "f82b47172b8deea29e0341c9010d3efbec362c40bc8bb5be19799b51c146c516",
+    "passes": 3
+  },
+  {
+    "file": "31-AJ_BYHX_I3200_SUB_4PASS 360x2400 .icc",
+    "mode": "Sublimation",
+    "source": "2H-BYHX-SUB-1.8M-I3200.zip",
+    "sha256": "c5cd77f0e612e3d3901243a0e915dbf66933604c33718eb07ebab7763a416cb5",
+    "passes": 4
+  },
+  {
+    "file": "32-AJ-BYHX-I3200-UV1-12PASS 720x3600 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-CWC-1.8M-I3200.zip",
+    "sha256": "e6f5cde16a838a61de94a92d754a5c2ff8e6b4b5c414e3eff6773c35ecfc3033",
+    "passes": 12
+  },
+  {
+    "file": "33-AJ-BYHX-I3200-UV1-6PASS 360x3600 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-CWC-1.8M-I3200.zip",
+    "sha256": "10a74e9c42e50ad1232d7d10e5250fb6e7749bd96ae2a5619dc24756eadba5eb",
+    "passes": 6
+  },
+  {
+    "file": "34-AJ-BYHX-I3200-UV1-8PASS 360x4800 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-CWC-1.8M-I3200.zip",
+    "sha256": "f266b554a146cd26586c609bef66cf02c11450ad4c4d2ec77c2f81f33a9a15bb",
+    "passes": 8
+  },
+  {
+    "file": "35-AJ-BYHX-I3200-UV1-high-8PASS 360x4800 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-CWC-1.8M-I3200.zip",
+    "sha256": "acd0cb8b5a04570f1f2365399202cd411aae0333e20273ac6f20b6ce4b7f731f",
+    "passes": 8
+  },
+  {
+    "file": "36-AJ-BYHX-I3200_UV1-4PASS 360x2400 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-CWC-1.8M-I3200.zip",
+    "sha256": "e01cdf7ef5cd0cca31addf44253b1185f1b3efdeff09242ae5882ff690d02b2b",
+    "passes": 4
+  },
+  {
+    "file": "37-AJ-BYHX-I3200-UV1-12PASS 720x3600 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-WCV-1.8M-I3200.zip",
+    "sha256": "e6f5cde16a838a61de94a92d754a5c2ff8e6b4b5c414e3eff6773c35ecfc3033",
+    "passes": 12
+  },
+  {
+    "file": "38-AJ-BYHX-I3200-UV1-6PASS 360x3600 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-WCV-1.8M-I3200.zip",
+    "sha256": "10a74e9c42e50ad1232d7d10e5250fb6e7749bd96ae2a5619dc24756eadba5eb",
+    "passes": 6
+  },
+  {
+    "file": "39-AJ-BYHX-I3200-UV1-8PASS 360x4800 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-WCV-1.8M-I3200.zip",
+    "sha256": "f266b554a146cd26586c609bef66cf02c11450ad4c4d2ec77c2f81f33a9a15bb",
+    "passes": 8
+  },
+  {
+    "file": "40-AJ-BYHX-I3200-UV1-high-8PASS 360x4800 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-WCV-1.8M-I3200.zip",
+    "sha256": "acd0cb8b5a04570f1f2365399202cd411aae0333e20273ac6f20b6ce4b7f731f",
+    "passes": 8
+  },
+  {
+    "file": "41-AJ-BYHX-I3200_UV1-4PASS 360x2400 .icc",
+    "mode": "UV",
+    "source": "3H-BYHX-UV-WCV-1.8M-I3200.zip",
+    "sha256": "e01cdf7ef5cd0cca31addf44253b1185f1b3efdeff09242ae5882ff690d02b2b",
+    "passes": 4
+  },
+  {
+    "file": "42-AJ-HS-I3200-UV-DTF-6PASS V720x1800 6Pass .icc",
+    "mode": "UV DTF",
+    "source": "3H-HS-UV-DTF-A2-I3200.zip",
+    "sha256": "a0f13d5c4e5685ac7754b788be44ee4603c46dbef6d889305f49f3124fcbfba1",
+    "passes": 6
+  },
+  {
+    "file": "43-AJ-HS-I3200-UV-DTF-8PASS V720x2400 8Pass .icc",
+    "mode": "UV DTF",
+    "source": "3H-HS-UV-DTF-A2-I3200.zip",
+    "sha256": "7c0fc103813d3411575f5c4a0e70cdf05d87ea80608eec0b13ec20e8e973ae09",
+    "passes": 8
+  }
+]

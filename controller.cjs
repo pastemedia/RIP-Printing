@@ -1,0 +1,150 @@
+// Internal boundary for an SDK adapter. No controller protocol is implied.
+// Run in a utility process. Always preflight ALL panels before opening a job.
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { createHash } = require("node:crypto");
+const { header } = require("./engine.cjs");
+const { modes } = require("./layout.js");
+
+async function* readBands(folder, panel, number, profile, signal) {
+  const { width, height } = panel;
+  const expected = header(width, height, profile.dpi);
+  const handles = [];
+  const hashes = profile.channels.map(() => createHash("sha256"));
+  try {
+    for (const name of profile.channels) {
+      const file = await fs.open(
+        path.join(folder, number + "-" + name + ".tif"),
+        "r",
+      );
+      handles.push(file);
+      const meta = await file.stat();
+      const buf = Buffer.alloc(expected.length);
+      if (
+        !meta.isFile() ||
+        meta.size !== expected.length + width * height ||
+        (await file.read(buf, 0, buf.length, 0)).bytesRead !== buf.length ||
+        !buf.equals(expected)
+      )
+        throw Error("Invalid " + name + " plate on panel " + number);
+    }
+    const step = Math.max(1, Math.floor(1500000 / width));
+    for (let y = 0; y < height; y += step) {
+      signal?.throwIfAborted();
+      const rows = Math.min(step, height - y);
+      const planes = await Promise.all(
+        handles.map(async (file, i) => {
+          const buf = Buffer.alloc(width * rows);
+          const result = await file.read(
+            buf,
+            0,
+            buf.length,
+            expected.length + y * width,
+          );
+          if (result.bytesRead !== buf.length)
+            throw Error("Incomplete plate read");
+          hashes[i].update(buf);
+          return buf;
+        }),
+      );
+      yield { number, width, height, y, rows, planes };
+    }
+    hashes.forEach((hash, i) => {
+      if (hash.digest("hex") !== panel.sha256[profile.channels[i]])
+        throw Error("Ink data changed on panel " + number);
+    });
+  } finally {
+    await Promise.all(handles.map((file) => file.close()));
+  }
+}
+
+// profile is a single supported print mode from a trusted driver, never a user
+// supplied executable or an inferred mapping from a controller brand.
+async function transfer(folder, adapter, signal) {
+  signal?.throwIfAborted();
+  const {
+    settings: s,
+    raster,
+    panels,
+  } = JSON.parse(await fs.readFile(path.join(folder, "job.json"), "utf8"));
+  if (
+    !raster?.length ||
+    raster.length !== panels?.length ||
+    raster.length > 500
+  )
+    throw Error("Re-RIP this job to generate verified plates");
+  const p = structuredClone(adapter.profile);
+  if (
+    !Object.hasOwn(modes, s.mode) ||
+    !["Hoson", "BYHX", "Senyang"].includes(p.vendor) ||
+    !["board", "firmware", "model", "inkSet", "media", "direction"].every(
+      (key) => typeof p[key] === "string" && p[key].trim(),
+    ) ||
+    !["mode", "media", "dpi", "passes", "direction", "screen"].every(
+      (key) => p[key] === s[key],
+    ) ||
+    !Number.isInteger(p.dpi) ||
+    p.dpi <= 0 ||
+    !Number.isInteger(p.passes) ||
+    p.passes < 1 ||
+    typeof p.screen !== "boolean"
+  )
+    throw Error("Unsupported machine or print mode");
+  const inks = ["C", "M", "Y", "K"];
+  if (s.mode.startsWith("UV")) {
+    if (s.white) inks.push("White");
+    if (s.gloss) inks.push("Varnish");
+  }
+  if (
+    !Array.isArray(p.channels) ||
+    p.channels.length !== inks.length ||
+    !inks.every((n) => p.channels.includes(n))
+  )
+    throw Error("Incompatible ink channels");
+  for (const [i, r] of raster.entries()) {
+    const { width: w, height: h } = r;
+    if (
+      !Number.isSafeInteger(w) ||
+      !Number.isSafeInteger(h) ||
+      w < 1 ||
+      h < 1 ||
+      w > 150000 ||
+      w * h > 4e9 ||
+      !(w <= p.maxWidthPx && h <= p.maxHeightPx) ||
+      w !== Math.round(panels[i].width * (p.dpi / 25.4)) ||
+      h !== Math.round(panels[i].height * (p.dpi / 25.4)) ||
+      Object.keys(r.sha256).length !== inks.length
+    )
+      throw Error("Invalid panel dimensions or ink count");
+    for await (const band of readBands(folder, r, i + 1, p, signal)) {
+      signal?.throwIfAborted();
+    }
+  }
+  signal?.throwIfAborted();
+  const actual = await adapter.identify();
+  for (const key of ["vendor", "board", "firmware", "model", "inkSet"])
+    if (actual[key] !== p[key]) throw Error("Controller mismatch: " + key);
+  signal?.throwIfAborted();
+  const job = await adapter.begin(structuredClone(p), structuredClone(raster));
+  try {
+    for (const [i, r] of raster.entries()) {
+      for await (const band of readBands(folder, r, i + 1, p, signal)) {
+        signal?.throwIfAborted();
+        await job.write(band);
+      }
+    }
+    signal?.throwIfAborted();
+    return await job.finish();
+  } catch (error) {
+    try {
+      await job.abort();
+    } catch (abortError) {
+      throw new AggregateError(
+        [error, abortError],
+        "Check controller before retrying",
+      );
+    }
+    throw error;
+  }
+}
+module.exports = { transfer, readBands };

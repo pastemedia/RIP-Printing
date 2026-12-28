@@ -1,0 +1,12 @@
+dist/
+*.pdb
+*.obj
+*.exe.o
+
+node_modules/
+*.exe
+*.zip
+__pycache__/
+.env*
+*.pfx
+*.pem

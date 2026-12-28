@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'"
+    />
+    <title>Omega RIP &amp; Print Pro</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <strong
+        ><i>Ω</i> Omega <span>RIP &amp; Print</span> <small>PRO</small></strong
+      >
+      <button id="rawOpen">Print OEM file</button>
+      <button id="add" class="primary">＋ &nbsp; Import artwork</button>
+    </header>
+    <dialog id="outputDialog">
+      <h2 id="outputTitle">Print OEM file</h2>
+      <p id="outputInfo"></p>
+      <label
+        >Controller family<select id="vendor">
+          <option>Hoson</option>
+          <option>BYHX</option>
+          <option>Senyang</option>
+        </select></label
+      >
+      <label id="routeLabel"
+        >Destination<select id="route">
+          <option value="manager">Local OEM software</option>
+          <option value="windows">Windows RAW queue</option>
+        </select></label
+      >
+      <label id="queueLabel"
+        >Windows RAW queue<select id="printer"></select
+      ></label>
+      <p id="outputHelp"></p>
+      <p id="feedback" role="status"></p>
+      <div class="actions">
+        <button id="dismiss">Close</button
+        ><button id="publish" class="primary"></button>
+      </div>
+    </dialog>
+    <dialog id="rasterDialog">
+      <h2>Native raster · offline test</h2>
+      <p id="rasterName"></p>
+      <label>Output resolution<select id="vertical"></select></label>
+      <label
+        >Ink order, separated by commas<input id="inkOrder" autocomplete="off"
+      /></label>
+      <p>
+        2-bit ordered screening · 8-byte row alignment. Double vertical sampling
+        uses the same source row twice with separate screen phases.
+      </p>
+      <p>
+        Experimental 0x5555 format. Check the ink order and pass value. Board
+        compatibility is unknown. This creates local test files only.
+      </p>
+      <p id="rasterMessage" role="status"></p>
+      <div class="actions">
+        <button id="rasterClose">Close</button
+        ><button class="primary" id="encode">Encode panels</button>
+      </div>
+    </dialog>
+    <main>
+      <aside>
+        <h2>Print queue <b id="count">0</b></h2>
+        <div class="actions"><button id="hold">▶ Start queue</button></div>
+        <div id="jobs"></div>
+      </aside>
+      <article>
+        <nav>
+          <strong id="name">Media preview</strong
+          ><select id="page" aria-label="Artwork page" hidden></select
+          ><button id="minus">−</button><span id="percent">100%</span
+          ><button id="plus">+</button><button id="fit">Fit</button>
+        </nav>
+        <section id="stage">
+          <div id="paper"><canvas></canvas></div>
+          <div id="empty">
+            <svg viewBox="0 0 120 88" width="120">
+              <path fill="white" stroke="#aebbc3" d="M28 4H93V50H28z" />
+              <rect
+                x="12"
+                y="28"
+                width="96"
+                height="43"
+                rx="7"
+                fill="#203646"
+              />
+              <circle cx="96" cy="37" r="2.5" fill="#60e4b2" />
+              <path fill="#fff" stroke="#aebbc3" d="M28 47H93V84H28z" />
+              <path
+                stroke-width="18"
+                stroke-dasharray="13 4"
+                stroke="#11bad5"
+                d="M35 65h13"
+              />
+              <path stroke-width="18" stroke="#ee427c" d="M48 65h13" />
+              <path stroke-width="18" stroke="#ffc635" d="M61 65h13" />
+              <path stroke-width="18" stroke="#27394a" d="M74 65h13" />
+            </svg>
+            <h1>Prepare a print job</h1>
+            <p>Import a PDF, EPS, TIFF, JPEG or PNG file</p>
+            <button id="browse">Choose artwork</button>
+          </div>
+        </section>
+        <footer>
+          <span id="measure">No artwork</span
+          ><select hidden id="panel" aria-label="Panel"></select>
+        </footer>
+      </article>
+      <aside class="right">
+        <h2>Job setup</h2>
+        <form id="setup">
+          <label class="wide"
+            >Printer workflow<select name="mode"></select
+          ></label>
+          <label class="wide">Media preset<input name="media" /></label>
+          <label>Width (mm)<input type="number" name="width" /></label
+          ><label>Bed (0 = roll)<input type="number" name="bed" /></label>
+          <h3>Layout · mm</h3>
+          <label
+            >Print width<input type="number" name="size" value="200" /></label
+          ><label>Copies<input type="number" name="copies" value="1" /></label>
+          <label>Gap<input type="number" name="gap" value="3" /></label
+          ><label
+            >Tile overlap<input type="number" name="overlap" value="10"
+          /></label>
+          <label>Left offset<input type="number" name="left" value="0" /></label
+          ><label>Top offset<input type="number" name="top" value="0" /></label>
+          <label
+            >Crop per edge %<input type="number" name="crop" value="0" /></label
+          ><label
+            >Resolution<select name="dpi">
+              <option>72</option>
+              <option selected>150</option>
+              <option>300</option>
+              <option>360</option>
+              <option>600</option>
+              <option>720</option>
+              <option>1200</option>
+            </select></label
+          >
+          <label><input type="checkbox" name="turn" /> Rotate 90°</label
+          ><label><input type="checkbox" name="mirror" /> Mirror</label>
+          <label class="wide"
+            ><input type="checkbox" name="marks" /> Corner marks inside
+            print</label
+          >
+          <h3>Ink channels</h3>
+          <div class="wide" id="inks"><b>C</b><b>M</b><b>Y</b><b>K</b></div>
+          <div class="wide" id="warning">
+            White and varnish follow opacity. Opaque backgrounds receive full
+            coverage.
+          </div>
+          <label><input type="checkbox" name="white" /> White</label
+          ><label><input type="checkbox" name="gloss" /> Varnish</label>
+          <label
+            >Ink limit %<input name="limit" type="number" value="300" /></label
+          ><label
+            >Tone gamma<input name="gamma" type="number" value="1"
+          /></label>
+          <label class="wide"
+            ><input type="checkbox" name="screen" /> Ordered screen ·
+            binary</label
+          >
+          <label class="wide"
+            >OEM profile library<select id="library">
+              <option value="">Choose a machine profile</option>
+            </select></label
+          >
+          <button class="wide" id="applyPack" type="button">
+            Load from Omega-ICC folder
+          </button>
+          <button type="button" id="profile" class="wide">
+            Generic CMYK · Load ICC
+          </button>
+          <button type="button" class="wide" id="clear">Reset ICC</button>
+          <label class="wide" id="driverOption"
+            ><input type="checkbox" name="driver" /> Include Windows RGB
+            spool<br />Uses printer driver colours. Adds 4 bytes per pixel. No
+            spot inks.</label
+          >
+          <h3>Run notes · virtual only</h3>
+          <label>Passes<input name="passes" type="number" value="4" /></label
+          ><label
+            >Direction<select name="direction">
+              <option>Bidirectional</option>
+              <option>Unidirectional</option>
+            </select></label
+          >
+          <button id="save" type="button">Save preset</button
+          ><button type="button" id="load">Recall preset</button>
+        </form>
+        <div class="bottom">
+          <div id="note" role="status">Local output · TIFF plates</div>
+          <button id="queue" class="primary" disabled>Add to queue</button>
+        </div>
+      </aside>
+    </main>
+    <script src="layout.js"></script>
+    <script src="ui.js"></script>
+  </body>
+</html>

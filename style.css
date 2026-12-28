@@ -1,0 +1,291 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #1a3041;
+  font:
+    14px "Segoe UI",
+    Arial,
+    sans-serif;
+  background: white;
+}
+header,
+nav,
+footer,
+h2,
+.actions,
+#inks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header {
+  height: 68px;
+  background: #102434;
+  color: white;
+  padding: 0 22px;
+  gap: 26px;
+}
+strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+header strong {
+  font-size: 21px;
+  margin-right: auto;
+}
+header span {
+  font-weight: 400;
+  color: #c1d0db;
+}
+i {
+  font: bold 30px Arial;
+  color: #54debc;
+  margin-right: 8px;
+}
+small {
+  font-size: 10px;
+  color: #55e1bd;
+  border: 1px solid #41756e;
+  padding: 3px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+.status {
+  color: #93e8d1;
+  font-size: 13px;
+}
+main {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr) 322px;
+  height: calc(100vh - 68px);
+}
+aside,
+article {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+article {
+  border-inline: 1px solid #d3dfe5;
+}
+button,
+input,
+select {
+  font: inherit;
+  border: 1px solid #ced9de;
+  background: white;
+  border-radius: 6px;
+  color: #183346;
+  padding: 8px;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover {
+  background: #e7f6f5;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.primary {
+  background: #59e0bb;
+  border: 0;
+  color: #0a342e;
+  padding: 12px 18px;
+}
+.primary:hover {
+  background: #43cfa9;
+}
+h2,
+nav,
+footer {
+  padding: 0 18px;
+  min-height: 56px;
+  margin: 0;
+  font-size: 15px;
+  border-bottom: 1px solid #dae3e8;
+}
+h2 b {
+  background: #e8eff2;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+nav strong,
+footer span {
+  margin-right: auto;
+}
+nav button {
+  min-width: 32px;
+  padding: 5px;
+}
+#stage {
+  overflow: auto;
+  display: flex;
+  flex: 1;
+  background:
+    radial-gradient(#c3d0d8 0.85px, transparent 1px) 0 0/16px 16px,
+    #e8eef2;
+}
+#empty,
+#paper {
+  margin: auto;
+  text-align: center;
+}
+#paper {
+  flex: none;
+  padding: 32px;
+}
+#paper:empty,
+#paper:has(canvas:not([width])) {
+  display: none;
+}
+canvas {
+  display: block;
+  background: white;
+  box-shadow: 0 4px 20px #23384c29;
+  outline: 1px solid #c4cfd6;
+}
+h1 {
+  font-size: 23px;
+  margin: 15px 0 6px;
+}
+p,
+#note,
+footer,
+.info {
+  color: #53697b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+footer {
+  border-top: 1px solid #dae3e8;
+}
+form {
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px;
+  font-size: 13px;
+}
+.wide,
+h3 {
+  grid-column: 1/-1;
+}
+h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin: 4px 0 0;
+  border-top: 1px solid #dee6ec;
+  padding-top: 16px;
+}
+label {
+  color: #465c6a;
+}
+input:not([type="checkbox"]),
+label select {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+}
+input {
+  accent-color: #007f72;
+}
+#inks b {
+  padding: 5px 9px;
+  border-radius: 5px;
+  color: white;
+  background: #008ec6;
+}
+#inks b:nth-child(2) {
+  background: #d52871;
+}
+#inks b:nth-child(3) {
+  background: #ffcc26;
+  color: #213442;
+}
+#inks b:nth-child(4) {
+  background: #213442;
+}
+.actions,
+.bottom {
+  padding: 15px;
+  border-bottom: 1px solid #dae3e8;
+}
+.bottom {
+  border-top: 1px solid #dae3e8;
+  margin-top: auto;
+}
+#note {
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+#queue,
+#hold {
+  width: 100%;
+}
+#jobs {
+  overflow: auto;
+}
+.job {
+  border-bottom: 1px solid #dae3e8;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.job button {
+  font-size: 12px;
+  margin: 7px 4px 0 0;
+}
+.job strong {
+  display: block;
+}
+.info {
+  margin: 5px 0;
+}
+progress {
+  accent-color: #009980;
+  width: 100%;
+}
+#profile {
+  overflow-wrap: anywhere;
+}
+dialog {
+  border: 0;
+  border-radius: 12px;
+  padding: 22px;
+  width: min(460px, 95vw);
+  color: #173044;
+}
+dialog::backdrop {
+  background: #10243488;
+}
+dialog label {
+  display: block;
+  margin: 14px 0;
+}
+dialog [hidden] {
+  display: none;
+}
+dialog .actions {
+  justify-content: flex-end;
+  padding: 0;
+  border: 0;
+}
+dialog h2 {
+  padding: 0;
+}
+#feedback {
+  overflow-wrap: anywhere;
+  color: #9c431f;
+}
+#rasterMessage {
+  overflow-wrap: anywhere;
+}

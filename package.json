@@ -1,0 +1,52 @@
+{
+  "name": "omega-rip",
+  "productName": "Omega RIP & Print Pro",
+  "version": "0.3.0",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test *.test.cjs",
+    "dist": "npm run build:driver && electron-builder --win nsis --x64",
+    "build:driver": "zig cc -target x86_64-windows-gnu -O2 -fno-exceptions -fno-rtti driver.cpp -lgdi32 -lcomdlg32 -luser32 -o omega-driver.exe && zig cc -target x86_64-windows-gnu -O2 -fno-exceptions -fno-rtti raw.cpp -municode -lwinspool -luser32 -o omega-raw.exe"
+  },
+  "build": {
+    "appId": "com.omega.rip",
+    "asar": false,
+    "win": {
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "files": [
+      "engine.cjs",
+      "controller.cjs",
+      "raster.cjs",
+      "worker.cjs",
+      "main.cjs",
+      "preload.cjs",
+      "style.css",
+      "ui.js",
+      "layout.js",
+      "index.html",
+      "README.md",
+      "omega-driver.exe",
+      "output.cjs",
+      "routing.cjs",
+      "omega-raw.exe",
+      "profiles.json"
+    ]
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.88",
+    "pdfjs-dist": "^5.4.624",
+    "sharp": "^0.34.5"
+  },
+  "devDependencies": {
+    "electron": "^39.8.10",
+    "electron-builder": "^26.16.0",
+    "prettier": "^3.10.3"
+  }
+}
