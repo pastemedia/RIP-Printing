@@ -78,3 +78,15 @@ The source includes an internal transfer interface in `controller.cjs`. There ar
 The RIP records pixel dimensions and per-ink SHA-256 checksums in the job report. Re-RIP older jobs before transfer. The interface checks the entire job before identifying the controller. A trusted adapter must supply a supported profile, identify the actual device, and stage ordered 8-bit ink planes through begin/write/finish/abort. Data is top-down with zero for no ink. Only finish may release staged data for printing. Do not retry uncertain submissions automatically. The adapter must implement vendor-specific screening, channel mapping, transport and status handling according to the actual board documentation. Mock tests use invented device identities with no network connection.
 
 For each printer supply the model, board revision, firmware, printhead layout, ink order, controller application/version, and applicable OEM SDK or supported print interface documentation. Confirm device identity, rejection of incompatible jobs, cancellation, and measured test prints on each target configuration before enabling it.
+
+## Compare a panel with a known-good print file
+
+Use the same artwork, panel dimensions, resolution, passes, screening and physical ink order as the reference. Keep both files local and close any application writing to them.
+
+```sh
+node compare-raster.cjs panel-001.raster reference.prt
+```
+
+The first file must use Omega's experimental layout. The tool compares header fields and file lengths first. If those agree, it streams both payloads and reports the first differing two-bit level. Byte, row, plane and x positions start at zero. Look up the plane in the manifest's order array. A padding flag marks differences beyond the printable width.
+
+Exit code 0 means byte equality, 1 means differences and 2 means invalid input or a read failure. A match applies only to that file. It cannot establish USB or Ethernet framing, ink mapping, printer readiness or completion. The [Hoson PrintExp notes](https://github.com/dounix/hoson) describe a software listener. Do not use that port as a board endpoint.
