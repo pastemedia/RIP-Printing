@@ -373,3 +373,42 @@ test("provisionDetectedMachine is idempotent, creates hot folder/docs, and verif
     }),
   );
 });
+
+test("parseCupsLpstat detects Gutenprint queues and provisionDetectedMachine propagates ippUrl and sdkUrl", async (t) => {
+  const { parseCupsLpstat, provisionDetectedMachine } = require("./discover.cjs");
+  const { BUILTIN_SDK_URLS } = require("./machines.cjs");
+  const spool = fs.mkdtempSync(path.join(os.tmpdir(), "omega-cups-"));
+  t.after(() => fs.rmSync(spool, { recursive: true, force: true }));
+
+  const lpstatV = [
+    "device for Epson_7900: usb://EPSON/Stylus%20Pro%207900",
+    "device for Office_Jet: ipp://192.168.1.25/ipp/print",
+  ].join("\n");
+  const lpstatP = "printer Epson_7900 is idle. enabled since Mon Dec 28\n";
+  const ppdMap = {
+    Epson_7900: '*ModelName: "Epson Stylus Pro 7900"\n*NickName: "Epson Stylus Pro 7900 - CUPS+Gutenprint v5.3.4"\n',
+  };
+
+  const queues = parseCupsLpstat(lpstatV, lpstatP, ppdMap);
+  assert.equal(queues.length, 2);
+  const epsonQ = queues.find((q) => q.queue === "Epson_7900");
+  assert.equal(epsonQ.isGutenprint, true);
+  assert.equal(epsonQ.ippUrl, "ipp://127.0.0.1:631/printers/Epson_7900");
+  assert.equal(epsonQ.vendor, "Epson");
+  assert.match(epsonQ.printerState, /idle/);
+
+  const officeQ = queues.find((q) => q.queue === "Office_Jet");
+  assert.equal(officeQ.isGutenprint, false);
+
+  const provisioned = await provisionDetectedMachine(epsonQ, {
+    spoolRoot: spool,
+    machines: builtinMachines,
+    probePaths: [],
+  });
+  assert.equal(provisioned.machine.ippUrl, "ipp://127.0.0.1:631/printers/Epson_7900");
+  assert.ok(provisioned.machine.transports.includes("ipp"));
+  assert.equal(provisioned.readiness.gutenprintDetected, true);
+  assert.equal(provisioned.readiness.ippReachable, true);
+  assert.ok(BUILTIN_SDK_URLS.has(provisioned.readiness.sdkPortalUrl));
+});
+

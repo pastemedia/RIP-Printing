@@ -7,6 +7,11 @@ const net = require("node:net");
 const os = require("node:os");
 const { pipeline } = require("node:stream/promises");
 const { randomUUID } = require("node:crypto");
+const {
+  validateIppUrl,
+  getPrinterAttributes,
+  printJobIpp,
+} = require("./ipp.cjs");
 const vendors = [
   "Hoson",
   "BYHX",
@@ -18,6 +23,8 @@ const vendors = [
   "HP",
   "Canon",
   "Fujifilm",
+  "Meteor",
+  "Gutenprint",
   "Generic",
 ];
 const HOST_RE = /^[A-Za-z0-9._-]{1,253}$/;
@@ -305,7 +312,7 @@ async function publishPRN(handle, size, folder) {
 async function submitRaw(win, dialog, arg) {
   checkRoute(arg);
   const route = arg.route;
-  if (!["manager", "windows", "tcp", "lpr"].includes(route))
+  if (!["manager", "windows", "tcp", "lpr", "ipp"].includes(route))
     throw Error("Invalid route");
   const manager = route === "manager";
   const hot = manager && arg.vendor === "BYHX";
@@ -316,6 +323,7 @@ async function submitRaw(win, dialog, arg) {
       throw Error("Printer queue unavailable");
   }
   let endpoint = null;
+  let ippTarget = null;
   if (route === "tcp") {
     endpoint = validateEndpoint(arg.host, arg.port || 9100);
   } else if (route === "lpr") {
@@ -323,6 +331,8 @@ async function submitRaw(win, dialog, arg) {
     if (!QUEUE_RE.test(String(arg.lprQueue || "").trim()))
       throw Error("Invalid LPR queue name");
     endpoint.queue = String(arg.lprQueue).trim();
+  } else if (route === "ipp") {
+    ippTarget = validateIppUrl(arg.ippUrl);
   }
 
   return locked("OEM", async () => {
@@ -354,6 +364,20 @@ async function submitRaw(win, dialog, arg) {
           ? `Detected 0x5555 raster (${info.width}×${info.height} px, ${info.xDpi}×${info.yDpi} dpi, ${info.channels} ch, ${info.passes} passes)`
           : "Detected format: " + info.format;
 
+      let ippPreflight = "";
+      if (route === "ipp") {
+        try {
+          const attrs = await getPrinterAttributes(ippTarget.ippUrl, {
+            timeoutMs: 3000,
+          });
+          if (attrs?.ok) {
+            ippPreflight = `IPP target: ${attrs.makeAndModel || attrs.name || ippTarget.ippUrl} (${attrs.state})`;
+          }
+        } catch {
+          ippPreflight = "IPP pre-flight unreachable — check CUPS/printer URL";
+        }
+      }
+
       let dest =
         route === "manager"
           ? "Local OEM listener · 127.0.0.1:9100"
@@ -361,7 +385,9 @@ async function submitRaw(win, dialog, arg) {
             ? `TCP RAW · ${endpoint.host}:${endpoint.port}`
             : route === "lpr"
               ? `LPR · ${endpoint.host}:${endpoint.port}/${endpoint.queue}`
-              : arg.queue;
+              : route === "ipp"
+                ? `IPP · ${ippTarget.ippUrl}`
+                : arg.queue;
       if (hot) {
         const {
           filePaths: [folder],
@@ -383,13 +409,16 @@ async function submitRaw(win, dialog, arg) {
         detail: [
           arg.vendor + " · " + arg.mode,
           dest,
+          ippPreflight,
           file + " · " + before.size + " bytes",
           infoText,
           manager && !hot
             ? "Verify the intended OEM application owns the local port. No device identity check is available."
             : "Check the configured machine and destination.",
           "Confirm exact board, firmware, ink order and media. This file controls all settings. No conversion or automatic retry.",
-        ].join("\n"),
+        ]
+          .filter(Boolean)
+          .join("\n"),
       });
       if (response !== 1) return;
       const now = await fs.stat(file);
@@ -438,6 +467,18 @@ async function submitRaw(win, dialog, arg) {
             "/" +
             endpoint.queue +
             "."
+          );
+        }
+        if (route === "ipp") {
+          const res = await printJobIpp(ippTarget.ippUrl, handle, before.size, {
+            jobName: path.basename(file),
+            documentFormat: "application/octet-stream",
+          });
+          return (
+            "IPP accepted job #" +
+            (res.jobId ?? "ok") +
+            " · " +
+            ippTarget.ippUrl
           );
         }
         const { stdout } = await run(
@@ -572,6 +613,117 @@ async function sendPanels(
   }
 }
 
+async function sendPanelsIpp(
+  win,
+  dialog,
+  j,
+  root,
+  task,
+  save,
+  vendor,
+  options = {},
+) {
+  checkRoute({ vendor, mode: j.settings.mode });
+  if (j.status !== "Ready" || j.printing) throw Error("Job unavailable");
+  const target = validateIppUrl(options.ippUrl);
+  const format = options.format === "pdf" ? "pdf" : "tiff";
+  const mimeType = format === "pdf" ? "application/pdf" : "image/tiff";
+
+  j.printing = true;
+  save(j);
+  const stageDir = path.join(root, ".ipp-stage-" + randomUUID());
+  try {
+    const attrs = await getPrinterAttributes(target.ippUrl, {
+      timeoutMs: 4000,
+    });
+    if (!attrs.ok) {
+      throw Error(`IPP printer returned ${attrs.statusName}`);
+    }
+    if (attrs.formats?.length && !attrs.formats.includes(mimeType)) {
+      throw Error(
+        `Printer does not support ${mimeType}. Supported: ${attrs.formats.join(", ")}`,
+      );
+    }
+    const printerLabel = attrs.makeAndModel || attrs.name || target.ippUrl;
+    const { response } = await dialog.showMessageBox(win, {
+      type: "warning",
+      buttons: [
+        "Cancel",
+        `Send ${format.toUpperCase()} via IPP`,
+      ],
+      defaultId: 0,
+      cancelId: 0,
+      message: "Send job directly to IPP / CUPS printer? Printing may start immediately.",
+      detail: [
+        j.name,
+        `${vendor} · ${j.settings.mode} · ${j.settings.dpi} dpi · ${mimeType}`,
+        `Printer: ${printerLabel} (${attrs.state})`,
+        `URL: ${target.ippUrl}`,
+        attrs.stateReasons?.length
+          ? `Status reasons: ${attrs.stateReasons.join(", ")}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    });
+    if (response !== 1) return;
+
+    await fs.mkdir(stageDir, { recursive: true });
+    const exportOpts = {
+      spotNames: options.spotNames,
+      spotPolarity: options.spotPolarity,
+      iccPath: options.iccPath,
+    };
+    const payload =
+      format === "pdf"
+        ? {
+            pdf: {
+              source: path.join(root, j.id),
+              target: stageDir,
+              expected: j.settings,
+              options: exportOpts,
+            },
+          }
+        : {
+            output: {
+              source: path.join(root, j.id),
+              target: stageDir,
+              expected: j.settings,
+              options: exportOpts,
+            },
+          };
+
+    const names = await locked(target.ippUrl, async () => {
+      const generated = await task(payload);
+      const jobIds = [];
+      for (const fileName of generated) {
+        const full = path.join(stageDir, fileName);
+        const fh = await fs.open(full, "r");
+        try {
+          const st = await fh.stat();
+          const res = await printJobIpp(target.ippUrl, fh, st.size, {
+            jobName: `${j.name} - ${fileName}`,
+            documentFormat: mimeType,
+          });
+          jobIds.push(res.jobId ?? "ok");
+        } finally {
+          await fh.close();
+        }
+      }
+      return { generated, jobIds };
+    });
+
+    j.outputStatus =
+      `${vendor} · IPP accepted ${names.generated.length} ${format.toUpperCase()} file(s) ` +
+      `(job #${names.jobIds.join(", #")}) · ${target.ippUrl}`;
+    return j.outputStatus;
+  } finally {
+    await fs.rm(stageDir, { recursive: true, force: true }).catch(() => {});
+    j.printing = false;
+    save(j);
+  }
+}
+
 module.exports = {
   sendLocal,
   sendTcp,
@@ -579,6 +731,7 @@ module.exports = {
   publishPRN,
   submitRaw,
   sendPanels,
+  sendPanelsIpp,
   checkRaw,
   checkRoute,
   inspectRawHeader,

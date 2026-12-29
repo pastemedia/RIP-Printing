@@ -15,6 +15,7 @@
         ><i>Ω</i> Omega <span>RIP &amp; Print</span> <small>PRO</small></strong
       >
       <button id="detectOpen">Detect USB / LAN</button>
+      <button id="sdkOpen">SDKs &amp; Adapters</button>
       <button id="rawOpen">Print OEM file</button>
       <button id="add" class="primary">＋ &nbsp; Import artwork</button>
     </header>
@@ -33,6 +34,8 @@
           <option>HP</option>
           <option>Canon</option>
           <option>Fujifilm</option>
+          <option>Meteor</option>
+          <option>Gutenprint</option>
           <option>Generic</option>
         </select></label
       >
@@ -42,6 +45,18 @@
           <option value="pdf">Print-Ready Spot PDF (1.4)</option>
         </select></label
       >
+      <label id="deliverDestLabel" hidden
+        >Delivery target<select id="deliverDest">
+          <option value="folder">Hot folder / Local export</option>
+          <option value="ipp">IPP / CUPS-Gutenprint (631)</option>
+        </select></label
+      >
+      <label id="deliverIppField" hidden
+        >IPP printer URL<input
+          id="deliverIppUrl"
+          placeholder="ipp://127.0.0.1:631/printers/queue"
+          autocomplete="off"
+      /></label>
       <div id="spotOptions" hidden>
         <div class="row2">
           <label>White spot name<input id="spotWhiteName" value="White" /></label>
@@ -63,6 +78,7 @@
           <option value="windows">Windows RAW queue</option>
           <option value="tcp">Network TCP/IP (9100)</option>
           <option value="lpr">Network LPR / LPD (515)</option>
+          <option value="ipp">Network IPP / CUPS-Gutenprint (631)</option>
         </select></label
       >
       <div id="netFields" hidden>
@@ -72,6 +88,12 @@
         </div>
         <label id="lprQueueLabel" hidden>LPR queue name<input id="lprQueue" value="RAW" /></label>
       </div>
+      <label id="ippUrlField" hidden
+        >IPP URL<input
+          id="rawIppUrl"
+          placeholder="ipp://192.168.1.50:631/ipp/print"
+          autocomplete="off"
+      /></label>
       <label id="queueLabel"
         >Windows RAW queue<select id="printer"></select
       ></label>
@@ -135,7 +157,7 @@
         <label>Controller<select name="controller">
           <option>Generic</option><option>Hoson</option><option>BYHX</option><option>Senyang</option>
           <option>Roland</option><option>Mimaki</option><option>Mutoh</option><option>Epson</option>
-          <option>HP</option><option>Canon</option><option>Fujifilm</option>
+          <option>HP</option><option>Canon</option><option>Fujifilm</option><option>Meteor</option><option>Gutenprint</option>
         </select></label>
         <label>White spot name<input name="spotWhite" value="White" /></label>
         <label>Varnish spot name<input name="spotVarnish" value="Varnish" /></label>
@@ -160,7 +182,7 @@
       </p>
       <div class="row2">
         <label class="check"><input type="checkbox" id="detectUsb" checked /> USB &amp; OS queues</label>
-        <label class="check"><input type="checkbox" id="detectLan" checked /> LAN (mDNS / 9100 / LPR / SNMP)</label>
+        <label class="check"><input type="checkbox" id="detectLan" checked /> LAN (mDNS / 9100 / LPR / IPP / SNMP)</label>
       </div>
       <label
         >Optional IP or /24 subnet<input
@@ -173,6 +195,34 @@
       <div class="actions">
         <button type="button" id="detectClose">Close</button>
         <button type="button" id="runDetect" class="primary">Scan USB &amp; LAN</button>
+      </div>
+    </dialog>
+    <dialog id="sdkDialog">
+      <h2>SDKs, Drivers &amp; Controller Adapters</h2>
+      <div class="sdk-section">
+        <h3>Active Built-in Open Standards</h3>
+        <div class="detect-meta">
+          ✓ <strong>IPP / CUPS-Gutenprint</strong> (RFC 8010/8011, port 631) — Send PDF/TIFF/RAW directly &amp; pre-flight formats<br />
+          ✓ <strong>Printer-MIB Telemetry</strong> (RFC 3805 SNMPv1 + IPP) — Live status, console message, ink levels &amp; alerts<br />
+          ✓ <strong>TCP/IP RAW (9100) &amp; LPR/LPD (515)</strong> — Authentic RFC 1179 client with single-byte ACK check
+        </div>
+      </div>
+      <div class="sdk-section">
+        <h3>Official External SDK &amp; Driver Portals</h3>
+        <div id="sdkPortals"></div>
+      </div>
+      <div class="sdk-section">
+        <h3>Installed Adapters (<code>spool/adapters</code>)</h3>
+        <div id="installedAdapters"></div>
+      </div>
+      <div class="sdk-section">
+        <h3>Bundled Example &amp; Working Adapters</h3>
+        <div id="exampleAdapters"></div>
+      </div>
+      <p id="sdkStatus" class="sdk-status" role="status"></p>
+      <div class="actions">
+        <button type="button" id="openAdaptersFolder">Open adapters folder</button>
+        <button type="button" id="sdkClose" class="primary">Close</button>
       </div>
     </dialog>
     <main>
@@ -251,7 +301,10 @@
           </div>
           <div class="wide info" id="machineNotes"></div>
           <button type="button" id="openDriver" class="wide tiny" hidden>Official driver ↗</button>
+          <button type="button" id="openSdk" class="wide tiny" hidden>Official SDK ↗</button>
           <button type="button" id="openHotFolder" class="wide tiny" hidden>Open machine hot folder</button>
+          <button type="button" id="checkStatus" class="wide tiny" hidden>Check live status (SNMP / IPP)</button>
+          <div id="telemetryBox" class="wide" hidden></div>
           <label class="wide">Media preset<input name="media" /></label>
           <label>Width (mm)<input type="number" name="width" /></label
           ><label>Bed (0 = roll)<input type="number" name="bed" /></label>

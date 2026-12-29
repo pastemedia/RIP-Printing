@@ -214,4 +214,4 @@ async function exportPanels(source, target, expected, options = {}) {
   }
 }
 
-module.exports = { exportPanels, resolveSpotName };
+module.exports = { exportPanels, resolveSpotName, tiff };

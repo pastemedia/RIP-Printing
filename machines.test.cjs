@@ -98,7 +98,43 @@ test("custom machine validation fails closed on invalid inputs", () => {
     { id: "ok-8", name: "X", mode: "Flex", width: 1000, driverUrl: "http://example.com/driver" },
     { id: "ok-9", name: "X", mode: "Flex", width: 1000, driverUrl: "javascript:alert(1)" },
     { id: "ok-10", name: "X", mode: "Flex", width: 1000, verificationStatus: "unknown" },
+    { id: "ok-11", name: "X", mode: "Flex", width: 1000, ippUrl: "ftp://bad/ipp" },
+    { id: "ok-12", name: "X", mode: "Flex", width: 1000, sdkUrl: "http://insecure.example/sdk" },
   ]) {
     assert.throws(() => validateMachine(bad));
   }
 });
+
+test("Gutenprint profile, IPP transport, and BUILTIN_SDK_URLS validate cleanly", () => {
+  const { BUILTIN_SDK_URLS } = require("./machines.cjs");
+  const gp = getMachine("epson-gutenprint-escp2-wide");
+  assert.ok(gp);
+  assert.equal(gp.controller, "Epson");
+  assert.equal(gp.mode, "Sublimation");
+  assert.equal(gp.mirror, true);
+  assert.ok(gp.transports.includes("ipp"));
+  assert.equal(gp.driverUrl, "https://gimp-print.sourceforge.io/");
+  assert.ok(BUILTIN_SDK_URLS.has("https://mimaki.com/download/sdk/"));
+  assert.ok(BUILTIN_SDK_URLS.has("https://gimp-print.sourceforge.io/"));
+  assert.ok(BUILTIN_SDK_URLS.has("https://en.hosonsoft.com/service/"));
+  assert.ok(BUILTIN_SDK_URLS.has("https://en.byhx-china.com/down/class/"));
+  assert.ok(
+    BUILTIN_SDK_URLS.has(
+      "https://www.meteorinkjet.com/products-services/software/scanengine-sdk/",
+    ),
+  );
+
+  const v = validateMachine({
+    id: "ipp-ok-1",
+    name: "IPP Machine",
+    mode: "Sublimation",
+    width: 1118,
+    mirror: true,
+    transports: ["ipp"],
+    ippUrl: "ipp://192.168.1.50/printers/Pro",
+    sdkUrl: "https://mimaki.com/download/sdk/",
+  });
+  assert.equal(v.ippUrl, "ipp://192.168.1.50:631/printers/Pro");
+  assert.equal(v.sdkUrl, "https://mimaki.com/download/sdk/");
+});
+

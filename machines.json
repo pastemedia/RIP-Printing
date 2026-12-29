@@ -40,7 +40,8 @@
     "ripSoftware": "BYHX Printer Manager / PhotoPrint / Maintop",
     "notes": "Export CMYK TIFF or PDF to your configured hot folder. BYHX Printer Manager requires .NET Framework 4 and supports shareable network HotFolders for pre-encoded PRN/PRT files.",
     "driverUrl": "https://www.armyjetprinter.com/download/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.byhx-china.com/down/class/"
   },
   {
     "id": "hoson-i3200-flex-3200",
@@ -83,7 +84,8 @@
     "ripSoftware": "Hoson RIIN / PrintExp",
     "notes": "Export CMYK TIFF to RIIN Hot Folder (Hosonsoft RIP requires USB dongle activation). Pre-encoded PRN/PRT files can be streamed to PrintExp on 127.0.0.1:9100.",
     "driverUrl": "https://en.hosonsoft.com/service/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.hosonsoft.com/service/"
   },
   {
     "id": "umc-ricoh-g5-flex-3200",
@@ -127,7 +129,8 @@
     "ripSoftware": "PhotoPrint / Onyx / Caldera",
     "notes": "Export separated CMYK TIFF or Print-Ready PDF to your RIP hot folder or network queue.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": "https://www.meteorinkjet.com/products-services/software/scanengine-sdk/"
   },
   {
     "id": "generic-flex-3200",
@@ -174,7 +177,8 @@
     "ripSoftware": "Any TIFF / PDF-capable RIP",
     "notes": "Standard CMYK workflow for 3.2m roll-to-roll solvent or UV flex banner printers.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
   },
   {
     "id": "roland-truevis-vg3-640",
@@ -213,12 +217,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Roland VersaWorks 6 / 7",
     "notes": "Export Print-Ready PDF or CMYK TIFF to VersaWorks 6/7 hot folders (extra TIFF channels supported; client PPD routes via RIP server, not direct raw port 9100). Uses RDG_WHITE / RDG_GLOSS.",
     "driverUrl": "https://downloadcenter.rolanddg.com/VersaWorks7",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "roland-versacamm-vs640i",
@@ -257,12 +263,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Roland VersaWorks 6 / 7",
     "notes": "Export PDF or CMYK TIFF to VersaWorks 6/7 hot folder (client PPD via RIP server, not direct raw port 9100). Verify contour/spot ink mappings inside VersaWorks.",
     "driverUrl": "https://downloadcenter.rolanddg.com/VersaWorks7",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "mimaki-jv330-cjv300",
@@ -301,12 +309,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Mimaki RasterLink 7 / 8 + Mimaki Driver",
     "notes": "Export PDF or TIFF to RasterLink 7/8 Hot Folders. White/Clear layers require RasterLink Special Plate / Create Plate or Mono Color Replacement + Composite setup.",
     "driverUrl": "https://mimaki.com/download/software.html",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://mimaki.com/download/sdk/"
   },
   {
     "id": "mutoh-xpertjet-1641sr-pro",
@@ -345,12 +355,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Mutoh VerteLith (Harlequin Core) / MSM",
     "notes": "Export multi-page PDF or CMYK TIFF to VerteLith watched hot folder. Use Mutoh Status Monitor (MSM) for device status and firmware checks.",
     "driverUrl": "https://mutoh.com/support/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "epson-surecolor-s80600",
@@ -389,12 +401,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Epson Edge Print PRO / ONYX / Caldera",
     "notes": "Export high-res CMYK TIFF or Print-Ready PDF (up to PDF 1.7) to Epson Edge Print PRO hot folders / Quick Sets or ONYX.",
     "driverUrl": "https://epson.com/Support/Printers/Mobile-and-Cloud-Solutions/Epson-Edge-Print-PRO/s/SPT_C12C936661",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://gimp-print.sourceforge.io/"
   },
   {
     "id": "hp-latex-700-800",
@@ -431,12 +445,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "SAi Flexi / Onyx / Caldera",
     "notes": "Base HP Latex 700/800 are CMYK; 700W/800W add White via certified RIPs (Spot_White in SAi Flexi, Spot1 in ONYX, White in Caldera). Export PDF or CMYK TIFF to RIP hot folder.",
     "driverUrl": "https://support.hp.com/drivers/hp-latex-700-printer/38347874",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "hoson-eco-1800",
@@ -478,7 +494,8 @@
     "ripSoftware": "Hoson RIIN / PrintExp / Maintop",
     "notes": "Match ICC profile in Omega-ICC folder for exact head/pass mode. Hoson RIIN requires USB dongle. Pre-encoded PRN/PRT files target PrintExp 127.0.0.1:9100.",
     "driverUrl": "https://en.hosonsoft.com/service/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.hosonsoft.com/service/"
   },
   {
     "id": "byhx-eco-1800",
@@ -520,7 +537,8 @@
     "ripSoftware": "BYHX Printer Manager / PhotoPrint",
     "notes": "Export TIFF panels to RIP hot folder, or drop pre-encoded PRN files into BYHX Printer Manager shareable HotFolder (.NET Framework 4 required).",
     "driverUrl": "https://www.armyjetprinter.com/download/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.byhx-china.com/down/class/"
   },
   {
     "id": "senyang-xp600-eco-1800",
@@ -562,7 +580,8 @@
     "ripSoftware": "PhotoPrint / Maintop / OEM Receiver",
     "notes": "Guangzhou Senyang Electronic Technology Co. board: no public unauthenticated driver portal; obtain receiver/RIP from supplier and verify port before sending raw PRN/PRT.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
   },
   {
     "id": "generic-eco-1600",
@@ -609,7 +628,8 @@
     "ripSoftware": "Any TIFF / PDF-capable RIP",
     "notes": "Standard CMYK workflow for 1.6m eco-solvent roll printers.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
   },
   {
     "id": "mimaki-jfx200-2513-ex",
@@ -649,12 +669,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Mimaki RasterLink 7 / 8 + Mimaki Driver",
     "notes": "Export PDF or TIFF to RasterLink 7/8 Hot Folders. White/Clear spot layers must be configured via Special Plate / Create Plate or Mono Color Replacement + Composite (not auto-mapped Photoshop TIFF channels).",
     "driverUrl": "https://mimaki.com/download/software.html",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://mimaki.com/download/sdk/"
   },
   {
     "id": "mimaki-ujf-6042-mkii",
@@ -694,12 +716,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Mimaki RasterLink 7 / 8 + Mimaki Driver",
     "notes": "610 x 420 mm UV flatbed. Export PDF or TIFF to RasterLink 7/8 Hot Folders; configure White/Clear via Special Plate / Create Plate or Mono Color Replacement + Composite.",
     "driverUrl": "https://mimaki.com/download/software.html",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://mimaki.com/download/sdk/"
   },
   {
     "id": "roland-versauv-lef2-300",
@@ -738,12 +762,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Roland VersaWorks 6 / 7",
     "notes": "Exports RDG_WHITE and RDG_GLOSS separation names required by Roland VersaWorks 6/7. Use hot folders or client PPD via RIP server (not direct raw port 9100).",
     "driverUrl": "https://downloadcenter.rolanddg.com/VersaWorks7",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "canon-arizona-1300",
@@ -783,12 +809,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "ONYX Thrive / PRISMAguide XL",
     "notes": "Per official Canon CPP / ONYX Thrive docs, Spot1 (White) and Spot2 (Varnish) auto-map in ONYX Thrive / RIP-Queue. Export Print-Ready PDF or CMYK+Spot TIFF via hot folder.",
     "driverUrl": "https://downloads.cpp.canon/ProductDownloads/Index/1388",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "fujifilm-acuity-prime",
@@ -833,7 +861,8 @@
     "ripSoftware": "Caldera / ColorGATE",
     "notes": "2540 x 1270 mm rigid bed, CMYK + White + Clear (+ optional Primer). Uses White/Clear in Caldera or ColorGATE, or Spot1/Spot2 in ONYX.",
     "driverUrl": "https://www.fujifilm.com/us/en/business/graphics-printing/large-format-printing/acuity-prime/specifications",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "hoson-uv-flatbed-2513",
@@ -878,7 +907,8 @@
     "ripSoftware": "Hoson RIIN / PrintExp",
     "notes": "Export 6-channel CMYK+White+Varnish TIFF to RIIN Hot Folder (USB dongle required). Check Photoshop spot channel order before production.",
     "driverUrl": "https://en.hosonsoft.com/service/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.hosonsoft.com/service/"
   },
   {
     "id": "byhx-uv-flatbed-2513",
@@ -923,7 +953,8 @@
     "ripSoftware": "BYHX Printer Manager / PhotoPrint",
     "notes": "Export CMYK+Spot TIFF or PDF to RIP hot folder. Drop pre-encoded PRN into BYHX Printer Manager shareable HotFolder (.NET Framework 4 required).",
     "driverUrl": "https://www.armyjetprinter.com/download/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.byhx-china.com/down/class/"
   },
   {
     "id": "senyang-uv-flatbed-6090",
@@ -967,7 +998,8 @@
     "ripSoftware": "PhotoPrint / RIIN / OEM Receiver",
     "notes": "600 x 900 mm flatbed profile (Guangzhou Senyang board). Obtain vendor-supplied driver/RIP and verify receiver configuration before sending raw PRN/PRT.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
   },
   {
     "id": "generic-uv-flatbed-2440",
@@ -1015,7 +1047,8 @@
     "ripSoftware": "Any Spot-capable TIFF/PDF RIP",
     "notes": "Standard 4×8ft UV flatbed workflow.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
   },
   {
     "id": "hoson-uv-dtf-600",
@@ -1059,7 +1092,8 @@
     "ripSoftware": "Hoson RIIN / PrintExp",
     "notes": "Enable white choke (1-2 px) to prevent white halo on transfer film edges. Verify White/Varnish order in RIIN (USB dongle required).",
     "driverUrl": "https://en.hosonsoft.com/service/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.hosonsoft.com/service/"
   },
   {
     "id": "byhx-uv-dtf-600",
@@ -1103,7 +1137,8 @@
     "ripSoftware": "BYHX Printer Manager / PhotoPrint",
     "notes": "60cm roll-to-roll UV DTF profile with White + Varnish spot layers. BYHX Printer Manager requires .NET Framework 4 for PRN hot folders.",
     "driverUrl": "https://www.armyjetprinter.com/download/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.byhx-china.com/down/class/"
   },
   {
     "id": "senyang-uv-dtf-300",
@@ -1147,7 +1182,8 @@
     "ripSoftware": "PhotoPrint / RIIN / OEM Receiver",
     "notes": "30cm A3 UV DTF profile (Guangzhou Senyang board). Confirm vendor-supplied receiver compatibility with supplier before using raw PRN/PRT.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
   },
   {
     "id": "senyang-uv-dtf-600",
@@ -1191,7 +1227,8 @@
     "ripSoftware": "PhotoPrint / RIIN / OEM Receiver",
     "notes": "60cm UV DTF profile with White and Varnish plates (Guangzhou Senyang board). Obtain receiver/RIP from supplier before using raw PRN/PRT.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
   },
   {
     "id": "generic-uv-dtf-600",
@@ -1240,7 +1277,8 @@
     "ripSoftware": "Any Spot-capable TIFF/PDF RIP",
     "notes": "Standard UV DTF roll-to-roll workflow with White and Varnish.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
   },
   {
     "id": "epson-surecolor-f9470-f10070",
@@ -1279,12 +1317,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Epson Edge Print PRO / Ergosoft / Wasatch",
     "notes": "Mirror is enabled by default for transfer paper. Supports PDF 1.7 / TIFF hot folders & Quick Sets. Disable mirror inside the receiving RIP to avoid double mirroring.",
     "driverUrl": "https://epson.com/Support/Printers/Mobile-and-Cloud-Solutions/Epson-Edge-Print-PRO/s/SPT_C12C936661",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://gimp-print.sourceforge.io/"
   },
   {
     "id": "mimaki-ts330-1600",
@@ -1323,12 +1363,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Mimaki TxLink / RasterLink 7 / 8",
     "notes": "Mirror enabled for sublimation transfer. Export PDF or TIFF to Hot Folders; avoid double mirroring in TxLink/RasterLink.",
     "driverUrl": "https://mimaki.com/download/software.html",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://mimaki.com/download/sdk/"
   },
   {
     "id": "mutoh-xpertjet-1642wr-pro",
@@ -1367,12 +1409,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Mutoh VerteLith (Harlequin Core) / MSM",
     "notes": "Mirror enabled by default for heat-transfer paper. Supports multi-page PDF / TIFF hot folders. Use MSM for device status.",
     "driverUrl": "https://mutoh.com/support/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "roland-texart-rt640",
@@ -1409,12 +1453,14 @@
       "hotfolder-pdf",
       "hotfolder-tiff",
       "tcp-9100",
-      "lpr"
+      "lpr",
+      "ipp"
     ],
     "ripSoftware": "Ergosoft Roland / VersaWorks 6 / 7",
     "notes": "Mirror enabled by default for transfer paper. Use hot folders or client PPD via RIP server (not direct raw port 9100).",
     "driverUrl": "https://downloadcenter.rolanddg.com/VersaWorks7",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": ""
   },
   {
     "id": "hoson-sub-1900",
@@ -1456,7 +1502,8 @@
     "ripSoftware": "Hoson RIIN / PrintExp / Maintop",
     "notes": "High-speed 1.9m dye-sublimation roll profile. Mirror is enabled by default. Hoson RIIN requires USB dongle activation.",
     "driverUrl": "https://en.hosonsoft.com/service/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.hosonsoft.com/service/"
   },
   {
     "id": "byhx-sub-1900",
@@ -1498,7 +1545,8 @@
     "ripSoftware": "BYHX Printer Manager / PhotoPrint",
     "notes": "Mirror enabled by default for transfer paper. Drop PRN files into BYHX Printer Manager shareable HotFolder (.NET Framework 4 required).",
     "driverUrl": "https://www.armyjetprinter.com/download/",
-    "verificationStatus": "verified-rip-bridge"
+    "verificationStatus": "verified-rip-bridge",
+    "sdkUrl": "https://en.byhx-china.com/down/class/"
   },
   {
     "id": "generic-sub-1620",
@@ -1545,6 +1593,49 @@
     "ripSoftware": "Any TIFF / PDF-capable RIP",
     "notes": "Standard dye-sublimation roll workflow with mirror enabled by default.",
     "driverUrl": "",
-    "verificationStatus": "vendor-supplied"
+    "verificationStatus": "vendor-supplied",
+    "sdkUrl": ""
+  },
+  {
+    "id": "epson-gutenprint-escp2-wide",
+    "name": "Epson Stylus Pro / SureColor P (CUPS + Gutenprint ESC/P2)",
+    "brand": "Epson / Gutenprint",
+    "controller": "Epson",
+    "mode": "Sublimation",
+    "width": 1118,
+    "bed": 0,
+    "media": "Dye-sublimation transfer paper",
+    "dpis": [
+      360,
+      720,
+      1200
+    ],
+    "defaultDpi": 720,
+    "inkConfig": "CMYK",
+    "white": false,
+    "gloss": false,
+    "mirror": true,
+    "passes": 4,
+    "defaultOrder": [
+      "C",
+      "M",
+      "Y",
+      "K"
+    ],
+    "spotNames": {
+      "White": "White",
+      "Varnish": "Varnish"
+    },
+    "spotPolarity": "whiteIsZero",
+    "transports": [
+      "ipp",
+      "hotfolder-pdf",
+      "hotfolder-tiff"
+    ],
+    "ripSoftware": "CUPS + Gutenprint (Open-Source ESC/P2 Driver)",
+    "notes": "Open-source CUPS/Gutenprint direct raster path via IPP (port 631). Supports legacy Epson Stylus Pro 4800/7700/7890/7900/9900 and experimental SureColor P5000.",
+    "driverUrl": "https://gimp-print.sourceforge.io/",
+    "sdkUrl": "https://gimp-print.sourceforge.io/",
+    "verificationStatus": "verified-rip-bridge"
   }
 ]

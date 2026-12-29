@@ -313,3 +313,33 @@ test("discoverAdapters loads valid adapters and reports malformed ones", async (
   assert.equal(res.errors.length, 1);
   assert.equal(res.errors[0].file, "bad.adapter.cjs");
 });
+
+test("discoverAdapters accepts widened vendor list including Mimaki, Roland, and Gutenprint", async (t) => {
+  const { discoverAdapters } = require("./controller.cjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omadapt-v-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const vendor of ["Mimaki", "Roland", "Gutenprint", "Meteor"]) {
+    fs.writeFileSync(
+      path.join(dir, `${vendor.toLowerCase()}.adapter.cjs`),
+      `module.exports = {
+        profile: {
+          vendor: ${JSON.stringify(vendor)},
+          board: "B1",
+          firmware: "1.0",
+          model: "Model",
+          inkSet: "CMYK",
+          media: "Vinyl",
+          direction: "Bi",
+          dpi: 720,
+          passes: 4
+        },
+        identify: async () => ({}),
+        begin: async () => ({})
+      };`,
+    );
+  }
+  const res = await discoverAdapters(dir);
+  assert.equal(res.errors.length, 0);
+  assert.equal(res.loaded.length, 4);
+});
+

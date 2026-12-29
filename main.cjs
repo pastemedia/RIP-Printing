@@ -23,10 +23,13 @@ const {
   listMachines,
   validateMachine,
   BUILTIN_DRIVER_URLS,
+  BUILTIN_SDK_URLS,
 } = require("./machines.cjs");
-const { discoverAdapters } = require("./controller.cjs");
+const { discoverAdapters, installExampleAdapter } = require("./controller.cjs");
 const { discoverAll, provisionDetectedMachine } = require("./discover.cjs");
-const { submitRaw, sendPanels } = require("./routing.cjs");
+const { queryMachineTelemetry } = require("./telemetry.cjs");
+const { submitRaw, sendPanels, sendPanelsIpp } = require("./routing.cjs");
+const examplesDir = path.join(__dirname, "adapters-examples");
 let packFolder;
 
 const ASSET_RE = /^[a-f0-9-]{36}\.(png|jpe?g|tiff?|eps|pdf|icc|icm)$/;
@@ -239,6 +242,33 @@ async function dispatch(event, cmd, arg) {
       throw Error("No verified official driver URL available for this machine");
     return shell.openExternal(m.driverUrl);
   }
+  if (cmd === "openSdkUrl") {
+    if (typeof arg !== "string" || !arg) throw Error("Invalid SDK target");
+    let targetUrl = "";
+    if (BUILTIN_SDK_URLS.has(arg)) {
+      targetUrl = arg;
+    } else {
+      const m = listMachines(customMachines()).find((x) => x.id === arg);
+      if (m?.sdkUrl && BUILTIN_SDK_URLS.has(m.sdkUrl)) targetUrl = m.sdkUrl;
+    }
+    if (!targetUrl)
+      throw Error("No verified official SDK URL available for this target");
+    return shell.openExternal(targetUrl);
+  }
+  if (cmd === "queryTelemetry") {
+    let target = {};
+    if (arg?.machineId && typeof arg.machineId === "string") {
+      const m = listMachines(customMachines()).find((x) => x.id === arg.machineId);
+      if (m) target = { host: m.host, port: m.port, ippUrl: m.ippUrl };
+    } else if (arg && typeof arg === "object") {
+      target = {
+        host: typeof arg.host === "string" ? arg.host.trim() : "",
+        port: Number(arg.port) || 0,
+        ippUrl: typeof arg.ippUrl === "string" ? arg.ippUrl.trim() : "",
+      };
+    }
+    return queryMachineTelemetry(target);
+  }
   if (cmd === "detectMachines") {
     const target =
       typeof arg?.target === "string" ? arg.target.trim().slice(0, 64) : "";
@@ -299,6 +329,23 @@ async function dispatch(event, cmd, arg) {
   }
 
   if (cmd === "listAdapters") return discoverAdapters(adaptersDir);
+  if (cmd === "listExampleAdapters") {
+    try {
+      const entries = await fs.promises.readdir(examplesDir, {
+        withFileTypes: true,
+      });
+      return entries
+        .filter((e) => e.isFile() && ADAPTER_NAME_RE.test(e.name))
+        .map((e) => e.name)
+        .sort();
+    } catch {
+      return [];
+    }
+  }
+  if (cmd === "installExampleAdapter") {
+    await installExampleAdapter(arg, examplesDir, adaptersDir);
+    return discoverAdapters(adaptersDir);
+  }
   if (cmd === "openAdapters") {
     await fs.promises.mkdir(adaptersDir, { recursive: true });
     return shell.openPath(adaptersDir);
@@ -412,7 +459,20 @@ async function dispatch(event, cmd, arg) {
           ? asset(job.settings.profile)
           : null,
       defaultPath: machine?.hotFolder || undefined,
+      ippUrl: arg.ippUrl || machine?.ippUrl || "",
     };
+    if (arg.destination === "ipp") {
+      return sendPanelsIpp(
+        win,
+        dialog,
+        job,
+        root,
+        task,
+        save,
+        arg.vendor,
+        exportOpts,
+      );
+    }
     return sendPanels(
       win,
       dialog,

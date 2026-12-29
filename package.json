@@ -41,7 +41,10 @@
       "profiles.json",
       "machines.json",
       "machines.cjs",
-      "discover.cjs"
+      "discover.cjs",
+      "ipp.cjs",
+      "telemetry.cjs",
+      "adapters-examples/**"
     ]
   },
   "dependencies": {

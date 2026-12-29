@@ -7,6 +7,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
+const { getPrinterAttributes } = require("./ipp.cjs");
 
 const runFile = promisify(execFile);
 
@@ -68,6 +69,7 @@ const MODEL_RULES = [
   { id: "mutoh-xpertjet-1642wr-pro", re: /\b1642wr\b/i },
   { id: "epson-surecolor-s80600", re: /\b(s80600|s60600|sc-s80600|sc-s60600)\b/i },
   { id: "epson-surecolor-f9470-f10070", re: /\b(f9470|f10070|sc-f9470|sc-f10070)\b/i },
+  { id: "epson-gutenprint-escp2-wide", re: /\b(gutenprint|gimp-print|escp2|stylus\s*pro|p5000)\b/i },
   { id: "hp-latex-700-800", re: /\blatex\s*(700|800)\w*\b/i },
   { id: "canon-arizona-1300", re: /\barizona\s*13\d{2}\b/i },
   { id: "fujifilm-acuity-prime", re: /\bacuity\s*prime\b/i },
@@ -276,6 +278,125 @@ function normalizeWindowsPrinters(list) {
   return out;
 }
 
+function parseCupsLpstat(lpstatVOut = "", lpstatPOut = "", ppdMap = {}) {
+  const devices = new Map();
+  for (const line of String(lpstatVOut || "").split(/\r?\n/)) {
+    const m = /^device\s+for\s+([^\s:]+):\s*(.+?)\s*$/i.exec(line.trim());
+    if (!m) continue;
+    const queue = m[1];
+    const uri = m[2];
+    const ppdText = String(ppdMap[queue] || "");
+    const nickMatch = /^\*NickName:\s*"([^"]+)"/m.exec(ppdText);
+    const modelMatch = /^\*ModelName:\s*"([^"]+)"/m.exec(ppdText);
+    const driverDesc = (nickMatch?.[1] || modelMatch?.[1] || "").trim();
+    const isGutenprint = /gutenprint|gimp-print|escp2/i.test(
+      driverDesc + " " + uri + " " + queue,
+    );
+    const model = driverDesc || queue;
+    const vendorGuess =
+      (BRAND_RULES.find((r) => r.re.test(driverDesc + " " + queue + " " + uri))
+        ?.controller) || "";
+    devices.set(queue, {
+      id: "queue:" + queue.toLowerCase(),
+      transport: "queue",
+      name: queue,
+      vendor: vendorGuess,
+      driverName: driverDesc,
+      model,
+      queue,
+      portName: uri,
+      ippUrl: "ipp://127.0.0.1:631/printers/" + encodeURIComponent(queue),
+      isGutenprint,
+      isBridge: false,
+      sources: ["cups"],
+    });
+  }
+
+  for (const line of String(lpstatPOut || "").split(/\r?\n/)) {
+    const m = /^printer\s+([^\s]+)\s+(.+)$/i.exec(line.trim());
+    if (!m) continue;
+    const queue = m[1];
+    const stateText = m[2].trim();
+    if (!devices.has(queue)) {
+      const ppdText = String(ppdMap[queue] || "");
+      const nickMatch = /^\*NickName:\s*"([^"]+)"/m.exec(ppdText);
+      const modelMatch = /^\*ModelName:\s*"([^"]+)"/m.exec(ppdText);
+      const driverDesc = (nickMatch?.[1] || modelMatch?.[1] || "").trim();
+      const isGutenprint = /gutenprint|gimp-print|escp2/i.test(
+        driverDesc + " " + queue,
+      );
+      devices.set(queue, {
+        id: "queue:" + queue.toLowerCase(),
+        transport: "queue",
+        name: queue,
+        vendor:
+          (BRAND_RULES.find((r) => r.re.test(driverDesc + " " + queue))
+            ?.controller) || "",
+        driverName: driverDesc,
+        model: driverDesc || queue,
+        queue,
+        portName: "",
+        ippUrl: "ipp://127.0.0.1:631/printers/" + encodeURIComponent(queue),
+        isGutenprint,
+        isBridge: false,
+        sources: ["cups"],
+      });
+    }
+    devices.get(queue).printerState = stateText;
+  }
+
+  return [...devices.values()];
+}
+
+async function scanCupsQueues({
+  platform = process.platform,
+  ppdDir = "/etc/cups/ppd",
+} = {}) {
+  if (platform === "win32") return [];
+  let lpstatV = "";
+  let lpstatP = "";
+  try {
+    const resV = await runFile("lpstat", ["-v"], { timeout: 3000 });
+    lpstatV = resV.stdout || "";
+  } catch {
+    return [];
+  }
+  try {
+    const resP = await runFile("lpstat", ["-p"], { timeout: 3000 });
+    lpstatP = resP.stdout || "";
+  } catch {
+    lpstatP = "";
+  }
+
+  const parsedNames = new Set();
+  for (const line of (lpstatV + "\n" + lpstatP).split(/\r?\n/)) {
+    const mv = /^device\s+for\s+([^\s:]+):/i.exec(line.trim());
+    if (mv) parsedNames.add(mv[1]);
+    const mp = /^printer\s+([^\s]+)\s+/i.exec(line.trim());
+    if (mp) parsedNames.add(mp[1]);
+  }
+
+  const ppdMap = {};
+  for (const q of parsedNames) {
+    if (!/^[A-Za-z0-9._-]+$/.test(q)) continue;
+    const ppdPath = path.join(ppdDir, q + ".ppd");
+    try {
+      const fh = await fs.open(ppdPath, "r");
+      try {
+        const buf = Buffer.alloc(8192);
+        const { bytesRead } = await fh.read(buf, 0, buf.length, 0);
+        ppdMap[q] = buf.subarray(0, bytesRead).toString("utf8");
+      } finally {
+        await fh.close();
+      }
+    } catch {
+      // PPD unreadable or absent — continue with queue info only
+    }
+  }
+
+  return parseCupsLpstat(lpstatV, lpstatP, ppdMap);
+}
+
 async function scanUsb({
   platform = process.platform,
   sysfsDir = "/sys/bus/usb/devices",
@@ -301,8 +422,12 @@ async function scanUsb({
     } catch {
       found = [];
     }
-  } else if (platform === "linux") {
-    found = await scanLinuxSysfsUsb(sysfsDir);
+  } else {
+    if (platform === "linux") {
+      found = await scanLinuxSysfsUsb(sysfsDir);
+    }
+    const cupsQueues = await scanCupsQueues({ platform });
+    found = [...found, ...cupsQueues];
   }
 
   const byId = new Map();
@@ -463,12 +588,17 @@ function scanMdns({ timeoutMs = 1500, serviceNames = MDNS_SERVICES } = {}) {
         const port =
           srv.port ||
           (service.includes("_printer") ? 515 : service.includes("_ipp") ? 631 : 9100);
+        const rp = String(txt.rp || "").replace(/^\/+/, "");
+        const ippUrl = service.includes("_ipp")
+          ? `ipp://${host}:${port}/${rp || "ipp/print"}`
+          : "";
         out.push({
           id: `lan:${host}:${port}`,
           transport: "lan",
           host,
           port,
           lprQueue: txt.rp || (port === 515 ? "RAW" : ""),
+          ippUrl,
           name: model || instance,
           vendor,
           model,
@@ -795,7 +925,7 @@ async function scanLan({
   mdnsTimeoutMs = 1200,
   snmpPort = 161,
   snmpTimeoutMs = 450,
-  ports = [9100, 515],
+  ports = [9100, 515, 631],
   includeLocal9100 = true,
   includeMdns = true,
   concurrency = 32,
@@ -819,6 +949,9 @@ async function scanLan({
       vendor: entry.vendor || existing.vendor,
       model: entry.model || existing.model,
       lprQueue: entry.lprQueue || existing.lprQueue,
+      ippUrl: entry.ippUrl || existing.ippUrl || "",
+      formats: entry.formats || existing.formats || [],
+      ippState: entry.ippState || existing.ippState || "",
       sources: [...new Set([...(existing.sources || []), ...(entry.sources || [])])],
     });
   };
@@ -860,18 +993,43 @@ async function scanLan({
   jobs.push(
     mapLimit(probes, concurrency, async ({ host, port }) => {
       const open = await probeTcpPort(host, port, timeoutMs);
-      if (open) {
+      if (!open) return;
+      if (port === 631) {
+        const ippUrl = `ipp://${host}:631/ipp/print`;
+        let attrs = null;
+        try {
+          attrs = await getPrinterAttributes(ippUrl, { timeoutMs: 1200 });
+        } catch {
+          attrs = null;
+        }
         merge({
           transport: "lan",
           host,
           port,
-          lprQueue: port === 515 ? "RAW" : "",
-          name: `Network printer (${host}:${port})`,
+          lprQueue: "",
+          ippUrl: attrs?.ippUrl || ippUrl,
+          name:
+            attrs?.makeAndModel ||
+            attrs?.name ||
+            `IPP printer (${host}:631)`,
           vendor: "",
-          model: "",
-          sources: [port === 515 ? "tcp-515" : "tcp-9100"],
+          model: attrs?.makeAndModel || "",
+          formats: attrs?.formats || [],
+          ippState: attrs?.state || "",
+          sources: attrs?.ok ? ["tcp-631", "ipp"] : ["tcp-631"],
         });
+        return;
       }
+      merge({
+        transport: "lan",
+        host,
+        port,
+        lprQueue: port === 515 ? "RAW" : "",
+        name: `Network printer (${host}:${port})`,
+        vendor: "",
+        model: "",
+        sources: [port === 515 ? "tcp-515" : "tcp-9100"],
+      });
     }),
   );
 
@@ -1126,12 +1284,19 @@ async function detectCompanionSoftware(
     }
   }
 
-  const companionDetected = detectedPaths.length > 0 || localReceiverActive;
+  const companionDetected =
+    detectedPaths.length > 0 || localReceiverActive || Boolean(device.isGutenprint);
   const driverPortalUrl =
     typeof machine?.driverUrl === "string" &&
     machine.driverUrl.startsWith("https://")
       ? machine.driverUrl
       : "";
+  const sdkPortalUrl =
+    typeof machine?.sdkUrl === "string" && machine.sdkUrl.startsWith("https://")
+      ? machine.sdkUrl
+      : "";
+  const ippReachable = Boolean(machine?.ippUrl);
+  const gutenprintDetected = Boolean(device.isGutenprint);
 
   return {
     osQueueFound,
@@ -1139,10 +1304,14 @@ async function detectCompanionSoftware(
     companionDetected,
     detectedPaths,
     driverPortalUrl,
+    sdkPortalUrl,
+    ippReachable,
+    gutenprintDetected,
     readyForExport: true,
     readyForDirectRaw: Boolean(
       osQueueFound ||
         localReceiverActive ||
+        ippReachable ||
         (device.transport === "lan" && device.host),
     ),
   };
@@ -1210,6 +1379,13 @@ async function provisionDetectedMachine(
     ? device.transport
     : "";
 
+  const transports = Array.isArray(template.transports)
+    ? [...template.transports]
+    : ["hotfolder-tiff", "hotfolder-pdf"];
+  if (device.ippUrl && !transports.includes("ipp")) {
+    transports.push("ipp");
+  }
+
   const rawProfile = {
     id,
     name: fullName,
@@ -1229,17 +1405,19 @@ async function provisionDetectedMachine(
     defaultOrder: template.defaultOrder,
     spotNames: template.spotNames,
     spotPolarity: template.spotPolarity,
-    transports: template.transports,
+    transports,
     ripSoftware: template.ripSoftware,
     notes: template.notes,
-    // Strictly pull driverUrl from verified built-in template, never untrusted device fields.
+    // Strictly pull driverUrl and sdkUrl from verified built-in template, never untrusted device fields.
     driverUrl: builtinTemplate ? builtinTemplate.driverUrl || "" : "",
+    sdkUrl: builtinTemplate ? builtinTemplate.sdkUrl || "" : "",
     verificationStatus: builtinTemplate
       ? builtinTemplate.verificationStatus || "vendor-supplied"
       : "custom",
     host: device.host || "",
     port: device.port || template.port || 9100,
     lprQueue: device.lprQueue || template.lprQueue || "",
+    ippUrl: device.ippUrl || "",
     hotFolder,
     windowsQueue: device.queue || "",
     detectedTransport,
@@ -1267,10 +1445,12 @@ async function provisionDetectedMachine(
       host: device.host || "",
       port: device.port || null,
       lprQueue: device.lprQueue || "",
+      ippUrl: device.ippUrl || "",
       queue: device.queue || "",
       vid: device.vid || "",
       pid: device.pid || "",
       model: device.model || "",
+      isGutenprint: Boolean(device.isGutenprint),
     },
     match: matched,
     readiness,
@@ -1286,15 +1466,17 @@ async function provisionDetectedMachine(
     `Spot channels: White="${machine.spotNames.White}", Varnish="${machine.spotNames.Varnish}" (${machine.spotPolarity})`,
     `Companion RIP: ${machine.ripSoftware}`,
     `Output / Hot Folder: ${hotFolder}`,
+    machine.ippUrl ? `IPP / CUPS URL: ${machine.ippUrl}` : "",
     readiness.driverPortalUrl
       ? `Official driver portal: ${readiness.driverPortalUrl}`
       : "Official driver portal: Vendor-supplied (contact machine supplier)",
+    readiness.sdkPortalUrl ? `Official SDK / adapter portal: ${readiness.sdkPortalUrl}` : "",
     "",
     "Next Steps:",
-    "1. Point your OEM RIP hot folder (e.g. VersaWorks, RasterLink, RIIN, ONYX) at the Output folder above, OR use Send to RIP to export into the RIP's existing watched folder.",
+    "1. Point your OEM RIP hot folder (e.g. VersaWorks, RasterLink, RIIN, ONYX) at the Output folder above, OR use Send to RIP (Hot folder or IPP/CUPS).",
     "2. Keep Windows driver signature enforcement ON and install only signed vendor drivers.",
     "3. Test a 100 mm calibration print and verify spot channels before production.",
-  ];
+  ].filter(Boolean);
   await fs.writeFile(
     path.join(machineDir, "README-SETUP.txt"),
     readmeLines.join("\n") + "\n",
@@ -1308,12 +1490,17 @@ async function provisionDetectedMachine(
     readiness.osQueueFound
       ? { ok: true, label: "Matched installed OS printer queue" }
       : { ok: false, label: "No matching OS printer queue found (export ready)" },
+    readiness.ippReachable
+      ? { ok: true, label: `Configured IPP endpoint: ${machine.ippUrl}` }
+      : null,
     readiness.companionDetected
       ? {
           ok: true,
-          label: readiness.localReceiverActive
-            ? "Detected active local 127.0.0.1:9100 receiver"
-            : "Detected companion OEM RIP installation",
+          label: readiness.gutenprintDetected
+            ? "Detected CUPS / Gutenprint open-source driver queue"
+            : readiness.localReceiverActive
+              ? "Detected active local 127.0.0.1:9100 receiver"
+              : "Detected companion OEM RIP installation",
         }
       : {
           ok: false,
@@ -1321,7 +1508,7 @@ async function provisionDetectedMachine(
             ? "Companion OEM RIP not detected — use Official driver link to install signed vendor software"
             : "Companion OEM software not detected — obtain signed driver from machine supplier",
         },
-  ];
+  ].filter(Boolean);
 
   return { machine, hotFolder, setupFile, readiness, steps };
 }
@@ -1330,6 +1517,8 @@ module.exports = {
   USB_VENDORS,
   parseWindowsUsbJson,
   scanLinuxSysfsUsb,
+  parseCupsLpstat,
+  scanCupsQueues,
   scanUsb,
   encodeDnsQuery,
   parseDnsPacket,

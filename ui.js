@@ -10,7 +10,8 @@ let art,
   machines = [],
   activeMachine = null,
   detectedEndpoint = null,
-  nestItems = [];
+  nestItems = [],
+  loadedAdapters = [];
 const note = (text) => ($("note").textContent = text);
 window.onunhandledrejection = (e) => note(e.reason?.message || String(e.reason));
 
@@ -283,12 +284,65 @@ async function loadMachines() {
   updateMachineNotes();
 }
 
+function renderTelemetry(tel) {
+  const box = $("telemetryBox");
+  box.hidden = false;
+  box.replaceChildren();
+  const head = document.createElement("div");
+  head.className = "tel-head";
+  const pill = document.createElement("span");
+  pill.className = "pill " + (tel.reachable ? (tel.state === "stopped" ? "low" : "high") : "low");
+  pill.textContent = tel.reachable ? tel.state : "unreachable";
+  const src = document.createElement("strong");
+  src.textContent = tel.model || (tel.sources?.length ? tel.sources.join(" + ").toUpperCase() : "No response");
+  head.append(pill, src);
+  box.append(head);
+
+  if (tel.consoleMessage) {
+    const cm = document.createElement("div");
+    cm.className = "detect-meta";
+    cm.textContent = tel.consoleMessage;
+    box.append(cm);
+  }
+  if (tel.sources?.length) {
+    const srcLine = document.createElement("div");
+    srcLine.className = "detect-meta";
+    srcLine.textContent = "Sources: " + tel.sources.join(", ").toUpperCase();
+    box.append(srcLine);
+  }
+  for (const s of tel.supplies || []) {
+    const row = document.createElement("div");
+    row.className = "ink-row";
+    const lbl = document.createElement("span");
+    lbl.textContent = s.name;
+    const track = document.createElement("div");
+    track.className = "ink-track";
+    const fill = document.createElement("div");
+    fill.className = "ink-fill" + (s.percent !== null && s.percent <= 15 ? " low" : "");
+    fill.style.width = (s.percent !== null ? s.percent : 0) + "%";
+    track.append(fill);
+    const val = document.createElement("span");
+    val.textContent = s.status || (s.percent !== null ? s.percent + "%" : "—");
+    row.append(lbl, track, val);
+    box.append(row);
+  }
+  for (const a of tel.alerts || []) {
+    const al = document.createElement("div");
+    al.className = "detect-meta";
+    al.textContent = (a.severity === "critical" ? "⚠ " : "ℹ ") + a.message;
+    box.append(al);
+  }
+}
+
 function updateMachineNotes() {
   const m = activeMachine;
+  $("telemetryBox").hidden = true;
   if (!m) {
     $("machineNotes").textContent = "";
     $("openDriver").hidden = true;
+    $("openSdk").hidden = true;
     $("openHotFolder").hidden = true;
+    $("checkStatus").hidden = true;
     return;
   }
   const badge =
@@ -300,15 +354,36 @@ function updateMachineNotes() {
   $("machineNotes").textContent =
     badge + (m.ripSoftware ? m.ripSoftware + " · " : "") + (m.notes || "");
   $("openDriver").hidden = !m.driverUrl;
+  $("openSdk").hidden = !m.sdkUrl;
   $("openHotFolder").hidden = !m.hotFolder;
+  $("checkStatus").hidden = !(m.host || m.ippUrl);
 }
 $("openDriver").onclick = () => {
   if (activeMachine?.id && activeMachine?.driverUrl)
     call("openDriverUrl", activeMachine.id);
 };
+$("openSdk").onclick = () => {
+  if (activeMachine?.id && activeMachine?.sdkUrl)
+    call("openSdkUrl", activeMachine.id);
+};
 $("openHotFolder").onclick = () => {
   if (activeMachine?.id && activeMachine?.hotFolder)
     call("openMachineFolder", activeMachine.id);
+};
+$("checkStatus").onclick = async () => {
+  if (!activeMachine || !(activeMachine.host || activeMachine.ippUrl)) return;
+  const btn = $("checkStatus");
+  btn.disabled = true;
+  btn.textContent = "Checking…";
+  try {
+    const tel = await call("queryTelemetry", { machineId: activeMachine.id });
+    renderTelemetry(tel);
+  } catch (e) {
+    note(e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Check live status (SNMP / IPP)";
+  }
 };
 
 function applyMachine(m) {
@@ -720,6 +795,19 @@ function render({ jobs, held }) {
         else node(box, "div", "Processing output…", "info");
         if (!j.printing)
           node(box, "button", "Native raster").onclick = () => nativeDialog(j);
+        if (!j.printing && loadedAdapters.length > 0)
+          node(box, "button", "Run adapter").onclick = async () => {
+            try {
+              const target = loadedAdapters[0];
+              const msg = await call("runAdapter", {
+                id: j.id,
+                file: target.file,
+              });
+              note(msg);
+            } catch (e) {
+              note(e.message);
+            }
+          };
         if (j.rasterDir) button("Raster folder", "rasterFolder");
         button("Plates", "open");
         button("Print RGB proof", "proof");
@@ -758,6 +846,7 @@ async function outputDialog(job) {
     mode + " · " + (job ? job.name : "Separate OEM-encoded PRN / PRT file");
   $("routeLabel").hidden = !!job;
   $("formatLabel").hidden = !job;
+  $("deliverDestLabel").hidden = !job;
   $("spotOptions").hidden = !job;
   $("spotWhiteName").value = m?.spotNames?.White || "White";
   $("spotVarnishName").value = m?.spotNames?.Varnish || "Varnish";
@@ -765,10 +854,16 @@ async function outputDialog(job) {
   $("netHost").value = m?.host || detectedEndpoint?.host || "";
   $("netPort").value = m?.port || detectedEndpoint?.port || 9100;
   $("lprQueue").value = m?.lprQueue || detectedEndpoint?.lprQueue || "RAW";
+  const savedIppUrl = m?.ippUrl || detectedEndpoint?.ippUrl || "";
+  $("deliverIppUrl").value = savedIppUrl;
+  $("rawIppUrl").value = savedIppUrl;
+  $("deliverDest").value = savedIppUrl && m?.transports?.[0] === "ipp" ? "ipp" : "folder";
   let defaultRoute = "manager";
   if (!job) {
     if (m?.windowsQueue && navigator.userAgent.includes("Windows")) {
       defaultRoute = "windows";
+    } else if (savedIppUrl && (m?.port === 631 || detectedEndpoint?.route === "ipp")) {
+      defaultRoute = "ipp";
     } else if (m?.host) {
       defaultRoute =
         m.port === 515 ? "lpr" : m.host === "127.0.0.1" ? "manager" : "tcp";
@@ -783,40 +878,56 @@ async function outputDialog(job) {
     const windows = route === "windows";
     const isNet = route === "tcp" || route === "lpr";
     const isLpr = route === "lpr";
+    const isRawIpp = route === "ipp";
+    const isDeliverIpp = job && $("deliverDest").value === "ipp";
     const vendor = $("vendor").value;
     const fmt = $("exportFormat").value;
     $("queueLabel").hidden = !!job || !windows;
     $("netFields").hidden = !!job || !isNet;
     $("lprQueueLabel").hidden = !isLpr;
+    $("ippUrlField").hidden = !!job || !isRawIpp;
+    $("deliverIppField").hidden = !isDeliverIpp;
     $("polarityLabel").hidden = !job || fmt !== "tiff";
     if (isLpr && $("netPort").value === "9100") $("netPort").value = "515";
     if (route === "tcp" && $("netPort").value === "515") $("netPort").value = "9100";
 
     $("outputHelp").textContent = job
-      ? fmt === "pdf"
-        ? "Exports Print-Ready PDF 1.4 with CMYK process bands and overprinted named Separation spot layers (e.g. RIIN, VersaWorks, RasterLink, ONYX, Caldera)."
-        : "Use a TIFF-capable RIP folder such as RIIN Tools → Hot Folder. Export to a test folder first. Check CMYK, spot names and scale. A watched folder may start a print."
+      ? isDeliverIpp
+        ? "Pre-flights supported formats via IPP Get-Printer-Attributes and submits verified " +
+          fmt.toUpperCase() +
+          " directly to CUPS / Gutenprint or an IPP-capable printer."
+        : fmt === "pdf"
+          ? "Exports Print-Ready PDF 1.4 with CMYK process bands and overprinted named Separation spot layers (e.g. RIIN, VersaWorks, RasterLink, ONYX, Caldera)."
+          : "Use a TIFF-capable RIP folder such as RIIN Tools → Hot Folder. Export to a test folder first. Check CMYK, spot names and scale. A watched folder may start a print."
       : windows
         ? "Only use an installed queue approved for this exact RAW format."
         : route === "tcp"
           ? "Streams a pre-encoded PRN/PRT directly to a TCP/IP RAW port (default 9100)."
           : route === "lpr"
             ? "Submits a pre-encoded PRN/PRT via RFC 1179 LPR/LPD protocol with ACK verification."
-            : vendor === "BYHX"
-              ? "Select a BYHX PRN and the hot folder configured in Printer Manager. No file conversion."
-              : vendor === "Hoson"
-                ? "Start PrintExp and verify it is listening on this PC at 127.0.0.1:9100. Only use files encoded for that exact printer."
-                : vendor === "Senyang"
-                  ? "Armyjet SY documents a local receiver on 127.0.0.1:9100. SY identity is unconfirmed. Only proceed if your Senyang supplier confirms this configuration."
-                  : "Verify the local OEM receiver on 127.0.0.1:9100 before sending pre-encoded files.";
+            : route === "ipp"
+              ? "Submits a pre-encoded PRN/PRT/PS/PCL via RFC 8010/8011 IPP Print-Job (port 631)."
+              : vendor === "BYHX"
+                ? "Select a BYHX PRN and the hot folder configured in Printer Manager. No file conversion."
+                : vendor === "Hoson"
+                  ? "Start PrintExp and verify it is listening on this PC at 127.0.0.1:9100. Only use files encoded for that exact printer."
+                  : vendor === "Senyang"
+                    ? "Armyjet SY documents a local receiver on 127.0.0.1:9100. SY identity is unconfirmed. Only proceed if your Senyang supplier confirms this configuration."
+                    : "Verify the local OEM receiver on 127.0.0.1:9100 before sending pre-encoded files.";
     submit.textContent = job
-      ? "Choose folder"
-      : !windows && !isNet && vendor === "BYHX"
+      ? isDeliverIpp
+        ? "Send via IPP"
+        : "Choose folder"
+      : !windows && !isNet && !isRawIpp && vendor === "BYHX"
         ? "Select PRN"
         : "Select PRN / PRT";
     feedback.textContent = "";
   };
-  $("route").onchange = $("vendor").onchange = $("exportFormat").onchange = update;
+  $("route").onchange =
+    $("vendor").onchange =
+    $("exportFormat").onchange =
+    $("deliverDest").onchange =
+      update;
   update();
   modal.showModal();
   if (!job) {
@@ -844,9 +955,14 @@ async function outputDialog(job) {
     feedback.textContent = "Waiting for output…";
     try {
       if (job) {
+        const destination = $("deliverDest").value;
+        if (destination === "ipp" && !$("deliverIppUrl").value.trim())
+          throw Error("Enter an IPP printer URL first.");
         await call("deliver", {
           id: job.id,
           vendor,
+          destination,
+          ippUrl: $("deliverIppUrl").value.trim(),
           format: $("exportFormat").value,
           spotNames: {
             White: $("spotWhiteName").value.trim() || "White",
@@ -860,6 +976,8 @@ async function outputDialog(job) {
         const route = $("route").value;
         if (route === "windows" && !$("printer").value)
           throw Error("Choose a Windows queue first.");
+        if (route === "ipp" && !$("rawIppUrl").value.trim())
+          throw Error("Enter an IPP URL first.");
         feedback.textContent =
           (await call("raw", {
             mode,
@@ -869,6 +987,7 @@ async function outputDialog(job) {
             host: $("netHost").value.trim(),
             port: Number($("netPort").value),
             lprQueue: $("lprQueue").value.trim(),
+            ippUrl: $("rawIppUrl").value.trim(),
           })) || "Cancelled";
       }
     } catch (e) {
@@ -968,10 +1087,11 @@ function renderDetectedDevices(res) {
 
     const endpointText =
       dev.transport === "lan"
-        ? dev.host + ":" + dev.port + (dev.lprQueue ? " / " + dev.lprQueue : "")
+        ? dev.ippUrl ||
+          dev.host + ":" + dev.port + (dev.lprQueue ? " / " + dev.lprQueue : "")
         : dev.transport === "usb"
           ? "USB " + (dev.vid || "????") + ":" + (dev.pid || "????")
-          : "Queue: " + (dev.queue || dev.name);
+          : dev.ippUrl || "Queue: " + (dev.queue || dev.name);
     const meta1 = document.createElement("div");
     meta1.className = "detect-meta";
     meta1.textContent = [endpointText, dev.model || dev.sysDescr]
@@ -1006,11 +1126,21 @@ function renderDetectedDevices(res) {
         await loadMachines();
         $("machine").value = installed.machine.id;
         applyMachine(installed.machine);
-        if (installed.machine.windowsQueue) {
+        const isWin = navigator.userAgent.includes("Windows");
+        if (installed.machine.ippUrl && (installed.machine.port === 631 || !isWin)) {
+          detectedEndpoint = {
+            host: installed.machine.host || "",
+            port: installed.machine.port || 631,
+            lprQueue: installed.machine.lprQueue || "",
+            ippUrl: installed.machine.ippUrl,
+            route: "ipp",
+          };
+        } else if (installed.machine.windowsQueue) {
           detectedEndpoint = {
             host: "",
             port: 9100,
             lprQueue: "",
+            ippUrl: installed.machine.ippUrl || "",
             queue: installed.machine.windowsQueue,
             route: "windows",
           };
@@ -1019,6 +1149,7 @@ function renderDetectedDevices(res) {
             host: installed.machine.host,
             port: installed.machine.port || 9100,
             lprQueue: installed.machine.lprQueue || "",
+            ippUrl: installed.machine.ippUrl || "",
             route:
               installed.machine.port === 515
                 ? "lpr"
@@ -1051,11 +1182,21 @@ function renderDetectedDevices(res) {
         $("machine").value = targetMachine.id;
         applyMachine(targetMachine);
       }
-      if (dev.transport === "lan") {
+      const isWin = navigator.userAgent.includes("Windows");
+      if (dev.ippUrl && (dev.port === 631 || (dev.transport === "queue" && !isWin))) {
+        detectedEndpoint = {
+          host: dev.host || "",
+          port: dev.port || 631,
+          lprQueue: dev.lprQueue || "",
+          ippUrl: dev.ippUrl,
+          route: "ipp",
+        };
+      } else if (dev.transport === "lan") {
         detectedEndpoint = {
           host: dev.host,
           port: dev.port,
           lprQueue: dev.lprQueue || "",
+          ippUrl: dev.ippUrl || "",
           route: dev.port === 515 ? "lpr" : dev.host === "127.0.0.1" ? "manager" : "tcp",
         };
       } else if (dev.transport === "queue") {
@@ -1063,6 +1204,7 @@ function renderDetectedDevices(res) {
           host: "",
           port: 9100,
           lprQueue: "",
+          ippUrl: dev.ippUrl || "",
           queue: dev.queue || dev.name,
           route: "windows",
         };
@@ -1152,6 +1294,15 @@ function renderInstallSummary(installed) {
     actions.append(drvBtn);
   }
 
+  if (installed.readiness?.sdkPortalUrl) {
+    const sdkBtn = document.createElement("button");
+    sdkBtn.type = "button";
+    sdkBtn.className = "tiny";
+    sdkBtn.textContent = "Official SDK ↗";
+    sdkBtn.onclick = () => call("openSdkUrl", installed.machine.id);
+    actions.append(sdkBtn);
+  }
+
   const doneBtn = document.createElement("button");
   doneBtn.type = "button";
   doneBtn.className = "tiny primary";
@@ -1193,3 +1344,161 @@ $("detectBtn").onclick = openDetectDialog;
 $("detectClose").onclick = () => $("detectDialog").close();
 $("runDetect").onclick = runMachineScan;
 
+// SDKs, Drivers & Controller Adapters dialog
+const SDK_PORTALS = [
+  {
+    name: "Mimaki MDL Command SDK",
+    badge: "Free Registration",
+    desc: "Status, ink levels, errors, and table/job automation alongside RasterLink.",
+    url: "https://mimaki.com/download/sdk/",
+  },
+  {
+    name: "Gutenprint Open-Source Drivers",
+    badge: "Open Source",
+    desc: "CUPS ESC/P2 raster drivers for legacy Epson Stylus Pro & experimental SureColor P5000.",
+    url: "https://gimp-print.sourceforge.io/",
+  },
+  {
+    name: "Hosonsoft Service & RIIN/DPF",
+    badge: "B2B Inquiry",
+    desc: "Official RIIN/DPF driver downloads. Open SDK available via OEM contact.",
+    url: "https://en.hosonsoft.com/service/",
+  },
+  {
+    name: "Beijing BYHX Official Portal",
+    badge: "B2B Inquiry",
+    desc: "Official BYHX portal. Direct controller SDK requires OEM/B2B inquiry.",
+    url: "https://en.byhx-china.com/down/class/",
+  },
+  {
+    name: "Meteor Inkjet ScanEngine SDK",
+    badge: "Commercial",
+    desc: "Industrial printhead drive electronics SDK (Ricoh, Kyocera, Konica, Xaar, Epson).",
+    url: "https://www.meteorinkjet.com/products-services/software/scanengine-sdk/",
+  },
+];
+
+const EXAMPLE_DESCS = {
+  "ipp-cups.adapter.cjs":
+    "Working IPP / CUPS-Gutenprint adapter — streams CMYK+Spot TIFF over port 631.",
+  "mimaki-mdl.adapter.cjs":
+    "Mimaki MDL scaffold — live SNMP telemetry in identify(), fail-closed begin() until SDK attached.",
+  "board-sdk-template.adapter.cjs":
+    "NDA board SDK template for Hoson / BYHX / Senyang (see CONTROLLER-SDK-REQUEST.md).",
+};
+
+function renderSdkPortals() {
+  const box = $("sdkPortals");
+  box.replaceChildren();
+  for (const p of SDK_PORTALS) {
+    const card = document.createElement("div");
+    card.className = "detect-card";
+    const top = document.createElement("div");
+    top.className = "detect-top";
+    const title = document.createElement("strong");
+    title.textContent = p.name;
+    const pill = document.createElement("span");
+    pill.className = "pill";
+    pill.textContent = p.badge;
+    top.append(pill, title);
+    const meta = document.createElement("div");
+    meta.className = "detect-meta";
+    meta.textContent = p.desc;
+    const actions = document.createElement("div");
+    actions.className = "detect-actions";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tiny";
+    btn.textContent = "Open official portal ↗";
+    btn.onclick = () => call("openSdkUrl", p.url);
+    actions.append(btn);
+    card.append(top, meta, actions);
+    box.append(card);
+  }
+}
+
+async function refreshAdapters() {
+  try {
+    const [res, examples] = await Promise.all([
+      call("listAdapters"),
+      call("listExampleAdapters"),
+    ]);
+    loadedAdapters = res?.loaded || [];
+    const instBox = $("installedAdapters");
+    if (instBox) {
+      instBox.replaceChildren();
+      if (!loadedAdapters.length && !(res?.errors?.length)) {
+        const empty = document.createElement("div");
+        empty.className = "detect-meta";
+        empty.textContent = "No adapters installed yet. Install one below or drop a *.adapter.cjs file into spool/adapters.";
+        instBox.append(empty);
+      }
+      for (const a of loadedAdapters) {
+        const row = document.createElement("div");
+        row.className = "custom-m";
+        const span = document.createElement("span");
+        span.textContent = `${a.file} · ${a.profile.vendor} ${a.profile.model}`;
+        row.append(span);
+        instBox.append(row);
+      }
+      for (const err of res?.errors || []) {
+        const row = document.createElement("div");
+        row.className = "detect-meta";
+        row.textContent = `⚠ ${err.file}: ${err.error}`;
+        instBox.append(row);
+      }
+    }
+    const exBox = $("exampleAdapters");
+    if (exBox) {
+      exBox.replaceChildren();
+      for (const fileName of examples || []) {
+        const card = document.createElement("div");
+        card.className = "detect-card";
+        const top = document.createElement("div");
+        top.className = "detect-top";
+        const title = document.createElement("strong");
+        title.textContent = fileName;
+        top.append(title);
+        const meta = document.createElement("div");
+        meta.className = "detect-meta";
+        meta.textContent = EXAMPLE_DESCS[fileName] || "Controller adapter module";
+        const actions = document.createElement("div");
+        actions.className = "detect-actions";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tiny primary";
+        btn.textContent = "Install to adapters folder";
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            await call("installExampleAdapter", fileName);
+            $("sdkStatus").textContent = "Installed " + fileName + " to spool/adapters.";
+            await refreshAdapters();
+            call("state").then(render);
+          } catch (e) {
+            $("sdkStatus").textContent = e.message;
+          } finally {
+            btn.disabled = false;
+          }
+        };
+        actions.append(btn);
+        card.append(top, meta, actions);
+        exBox.append(card);
+      }
+    }
+    call("state").then(render);
+  } catch (e) {
+    if ($("sdkStatus")) $("sdkStatus").textContent = e.message;
+  }
+}
+
+$("sdkOpen").onclick = async () => {
+  $("sdkStatus").textContent = "";
+  renderSdkPortals();
+  await refreshAdapters();
+  $("sdkDialog").showModal();
+};
+$("sdkClose").onclick = () => $("sdkDialog").close();
+$("openAdaptersFolder").onclick = () => call("openAdapters");
+
+refreshAdapters();

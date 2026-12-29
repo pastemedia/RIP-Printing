@@ -6,6 +6,25 @@ const { createHash } = require("node:crypto");
 const { header } = require("./engine.cjs");
 const { modes } = require("./layout.js");
 
+if (!process.env.OMEGA_APP_DIR) process.env.OMEGA_APP_DIR = __dirname;
+
+const ALLOWED_VENDORS = [
+  "Hoson",
+  "BYHX",
+  "Senyang",
+  "Mimaki",
+  "Roland",
+  "Mutoh",
+  "Epson",
+  "HP",
+  "Canon",
+  "Fujifilm",
+  "Meteor",
+  "Gutenprint",
+  "Generic",
+];
+const ADAPTER_FILE_RE = /^[A-Za-z0-9._-]+\.adapter\.cjs$/;
+
 async function* readBands(folder, panel, number, profile, signal) {
   const { width, height } = panel;
   const expected = header(width, height, profile.dpi);
@@ -76,7 +95,7 @@ async function transfer(folder, adapter, signal) {
   const p = structuredClone(adapter.profile);
   if (
     !Object.hasOwn(modes, s.mode) ||
-    !["Hoson", "BYHX", "Senyang"].includes(p.vendor) ||
+    !ALLOWED_VENDORS.includes(p.vendor) ||
     !["board", "firmware", "model", "inkSet", "media", "direction"].every(
       (key) => typeof p[key] === "string" && p[key].trim(),
     ) ||
@@ -176,7 +195,7 @@ async function discoverAdapters(adaptersDir) {
       }
       const p = adapter.profile;
       if (
-        !["Hoson", "BYHX", "Senyang"].includes(p.vendor) ||
+        !ALLOWED_VENDORS.includes(p.vendor) ||
         !["board", "firmware", "model", "inkSet", "media", "direction"].every(
           (k) => typeof p[k] === "string" && p[k].trim(),
         ) ||
@@ -199,4 +218,33 @@ async function discoverAdapters(adaptersDir) {
   return { loaded, errors };
 }
 
-module.exports = { transfer, readBands, discoverAdapters };
+async function installExampleAdapter(exampleFile, examplesDir, adaptersDir) {
+  if (typeof exampleFile !== "string" || !ADAPTER_FILE_RE.test(exampleFile)) {
+    throw Error("Invalid adapter filename");
+  }
+  const srcRoot = path.resolve(examplesDir);
+  const srcPath = path.resolve(srcRoot, exampleFile);
+  if (!srcPath.startsWith(srcRoot + path.sep)) {
+    throw Error("Adapter source path escapes examples directory");
+  }
+  const stat = await fs.lstat(srcPath);
+  if (!stat.isFile()) {
+    throw Error("Example adapter file not found");
+  }
+  const dstRoot = path.resolve(adaptersDir);
+  await fs.mkdir(dstRoot, { recursive: true });
+  const dstPath = path.resolve(dstRoot, exampleFile);
+  if (!dstPath.startsWith(dstRoot + path.sep)) {
+    throw Error("Adapter destination path escapes adapters directory");
+  }
+  await fs.copyFile(srcPath, dstPath);
+  return { file: exampleFile, path: dstPath };
+}
+
+module.exports = {
+  ALLOWED_VENDORS,
+  transfer,
+  readBands,
+  discoverAdapters,
+  installExampleAdapter,
+};

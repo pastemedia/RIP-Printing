@@ -422,5 +422,60 @@ dialog form.mform {
   display: flex;
   gap: 6px;
   margin-top: 6px;
+  flex-wrap: wrap;
 }
-
+#telemetryBox {
+  border: 1px solid #d7e2e8;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #f9fbfc;
+  font-size: 12px;
+}
+.tel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.ink-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 78px 46px;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+  font-size: 11px;
+}
+.ink-track {
+  height: 7px;
+  border-radius: 4px;
+  background: #dde7ec;
+  overflow: hidden;
+}
+.ink-fill {
+  height: 100%;
+  background: #23b590;
+}
+.ink-fill.low {
+  background: #d94c3d;
+}
+.sdk-section {
+  margin: 10px 0;
+}
+.sdk-section h3 {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #53697b;
+}
+#sdkDialog {
+  width: min(640px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+}
+.sdk-status {
+  color: #21614b;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

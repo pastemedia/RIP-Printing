@@ -4,9 +4,10 @@ Windows x64 wide-format RIP and print preparation workstation. This is a standal
 
 ## What's new in 0.4.0
 
-- **35 built-in machine profiles (`machines.json`) + custom machine manager** across all five categories (**Flex**, **Eco-solvent**, **UV**, **UV DTF**, **Sublimation**): Roland (TrueVIS, VersaCAMM, VersaUV, Texart), Mimaki (JV330, CJV300, JFX200, UJF-6042, TS330), Mutoh (XpertJet 1641SR/1642WR), Epson (SureColor S80600, F9470/F10070), HP (Latex 700/800), Canon (Arizona 1300), Fujifilm (Acuity Prime), plus Hoson, BYHX, Senyang, UMC/Ricoh, and Generic profiles.
-- **Print-Ready Spot PDF 1.4 export (`pdf-export.cjs`)** alongside enhanced **CMYK + Spot TIFF export (`output.cjs`)**: streams verified CMYK bands with overprinted named `/Separation` spot layers (e.g., `RDG_WHITE`/`RDG_GLOSS`, `White`/`Clear`, `Spot_White`/`Overcoat`), optional CMYK ICC embedding (TIFF tag `34675` / PDF `/ICCBased`), and configurable TIFF spot polarity (`WhiteIsZero` or `BlackIsZero`).
-- **Universal standards-based transports (`routing.cjs`)**: hot-folder export (TIFF/PDF/PRN), local OEM receiver (`127.0.0.1:9100`), network **TCP/IP RAW (port 9100)**, authentic **RFC 1179 LPR/LPD (port 515)** with single-byte ACK verification, and Windows RAW spooling.
+- **36 built-in machine profiles (`machines.json`) + custom machine manager** across all five categories (**Flex**, **Eco-solvent**, **UV**, **UV DTF**, **Sublimation**): Roland (TrueVIS, VersaCAMM, VersaUV, Texart), Mimaki (JV330, CJV300, JFX200, UJF-6042, TS330), Mutoh (XpertJet 1641SR/1642WR), Epson (SureColor S80600, F9470/F10070, and **CUPS + Gutenprint ESC/P2**), HP (Latex 700/800), Canon (Arizona 1300), Fujifilm (Acuity Prime), plus Hoson, BYHX, Senyang, UMC/Ricoh, and Generic profiles.
+- **Print-Ready Spot PDF 1.4 export (`pdf-export.cjs`)** alongside enhanced **CMYK + Spot TIFF export (`output.cjs`)**: streams verified CMYK bands with overprinted named `/Separation` spot layers (e.g., `RDG_WHITE`/`RDG_GLOSS`, `White`/`Clear`, `Spot1`/`Spot2`), optional CMYK ICC embedding (TIFF tag `34675` / PDF `/ICCBased`), and configurable TIFF spot polarity (`WhiteIsZero` or `BlackIsZero`).
+- **Universal standards-based transports (`routing.cjs`, `ipp.cjs`)**: hot-folder export (TIFF/PDF/PRN), local OEM receiver (`127.0.0.1:9100`), network **TCP/IP RAW (port 9100)**, authentic **RFC 1179 LPR/LPD (port 515)** with single-byte ACK verification, **RFC 8010/8011 IPP / CUPS-Gutenprint (port 631)** direct PDF/TIFF/RAW submission with format pre-flight, and Windows RAW spooling.
+- **Live printer telemetry (`telemetry.cjs`)**: strictly read-only **RFC 3805 Printer-MIB SNMPv1** + IPP status merge showing printer state, console message, ink/marker bars, and alerts directly inside **Job setup**.
 - **Print-grade color & screening pipeline (`engine.cjs`, `raster.cjs`)**:
   - **Serpentine Floyd-Steinberg FM error diffusion** and **8×8 Bayer** ordered screening (alongside legacy 4×4 Bayer and continuous-tone 8-bit).
   - **Pure black preservation (`100% K`)**, **per-channel ink limits**, and **per-channel gamma** LUTs.
@@ -17,11 +18,11 @@ Windows x64 wide-format RIP and print preparation workstation. This is a standal
 - **Reliability & operator UX**:
   - Native physical dimension detection and effective PPI warnings, multi-page batch queueing, live separation/spot/ink-limit heatmap preview switcher, and spool cleanup.
   - Preserved queue order across restarts (`ON CONFLICT` SQLite updates instead of `INSERT OR REPLACE`), single-instance window focus, async Ghostscript EPS conversion with cancel/timeout cleanup, persistent file descriptors per panel, and PDF render caching across bands and copies.
-  - Local SDK adapter plugin discovery (`controller.cjs` `discoverAdapters`) scanning `<userData>/spool/adapters/*.adapter.cjs`.
+  - Local SDK adapter plugin discovery (`controller.cjs` `discoverAdapters`) scanning `<userData>/spool/adapters/*.adapter.cjs`, plus **SDKs & Adapters** dialog with curated official SDK portals (Mimaki MDL Command SDK, Gutenprint, Hosonsoft, BYHX, Meteor Inkjet) and 1-click install for bundled `adapters-examples/`.
 
 ## Hardware & OEM Honesty Boundary
 
-No proprietary closed Hoson, BYHX, Senyang, Roland, Mimaki, Mutoh, Epson, HP, Canon, or Fujifilm USB/board firmware protocol has been reverse-engineered or fabricated. Compatible output for all listed machines is delivered through **documented, standards-based interfaces** (CMYK+Spot TIFF, Print-Ready Spot PDF 1.4, TCP/IP port 9100, RFC 1179 LPR/LPD, hot folders, Windows GDI/RAW spooler) or a vendor-supplied local adapter plugin implementing `controller.cjs`. Verify every printer, ink set, spot name, scale, and color profile on a test print before production.
+No proprietary closed Hoson, BYHX, Senyang, Roland, Mimaki, Mutoh, Epson, HP, Canon, or Fujifilm USB/board firmware protocol has been reverse-engineered or fabricated. Compatible output for all listed machines is delivered through **documented, standards-based interfaces** (CMYK+Spot TIFF, Print-Ready Spot PDF 1.4, **IPP / CUPS-Gutenprint**, TCP/IP port 9100, RFC 1179 LPR/LPD, RFC 3805 SNMP telemetry, hot folders, Windows GDI/RAW spooler) or a vendor-supplied local adapter plugin implementing `controller.cjs`. Verify every printer, ink set, spot name, scale, and color profile on a test print before production.
 
 ## Supported Machine Categories
 

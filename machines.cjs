@@ -1,11 +1,13 @@
 const builtinMachines = require("./machines.json");
 const { modes } = require("./layout.js");
+const { validateIppUrl } = require("./ipp.cjs");
 
 const ALLOWED_TRANSPORTS = new Set([
   "hotfolder-tiff",
   "hotfolder-pdf",
   "tcp-9100",
   "lpr",
+  "ipp",
   "windows-raw",
 ]);
 const ALLOWED_DPIS = new Set([72, 150, 300, 360, 600, 720, 1200]);
@@ -151,6 +153,15 @@ function validateMachine(m) {
   if (templateId && !ID_RE.test(templateId))
     throw Error("Invalid template ID");
 
+  const rawIppUrl =
+    m.ippUrl === undefined || m.ippUrl === null ? "" : String(m.ippUrl).trim();
+  const ippUrl = rawIppUrl ? validateIppUrl(rawIppUrl).ippUrl : "";
+
+  const sdkUrl =
+    m.sdkUrl === undefined || m.sdkUrl === null ? "" : String(m.sdkUrl).trim();
+  if (sdkUrl && (!sdkUrl.startsWith("https://") || sdkUrl.length > 300))
+    throw Error("SDK URL must start with https:// (max 300 chars)");
+
   return {
     id: m.id,
     name: m.name.trim(),
@@ -179,10 +190,12 @@ function validateMachine(m) {
       .slice(0, 120),
     notes: String(m.notes || "").trim().slice(0, 300),
     driverUrl,
+    sdkUrl,
     verificationStatus,
     host,
     port,
     lprQueue,
+    ippUrl,
     hotFolder: typeof m.hotFolder === "string" ? m.hotFolder.trim().slice(0, 400) : "",
     windowsQueue,
     detectedTransport,
@@ -197,6 +210,21 @@ const BUILTIN_DRIVER_URLS = new Set(
     .map((m) => m.driverUrl)
     .filter((u) => typeof u === "string" && u.startsWith("https://")),
 );
+
+const CURATED_SDK_URLS = [
+  "https://mimaki.com/download/sdk/",
+  "https://gimp-print.sourceforge.io/",
+  "https://en.hosonsoft.com/service/",
+  "https://en.byhx-china.com/down/class/",
+  "https://www.meteorinkjet.com/products-services/software/scanengine-sdk/",
+];
+
+const BUILTIN_SDK_URLS = new Set([
+  ...CURATED_SDK_URLS,
+  ...builtinMachines
+    .map((m) => m.sdkUrl)
+    .filter((u) => typeof u === "string" && u.startsWith("https://")),
+]);
 
 function listMachines(customMachines = [], mode = null) {
   const byId = new Map();
@@ -224,4 +252,5 @@ module.exports = {
   getMachine,
   ALLOWED_TRANSPORTS,
   BUILTIN_DRIVER_URLS,
+  BUILTIN_SDK_URLS,
 };
