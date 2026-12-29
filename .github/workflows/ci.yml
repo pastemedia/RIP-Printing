@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: npm test
+      - name: Syntax check
+        shell: bash
+        run: |
+          for f in main.cjs worker.cjs ui.js layout.js engine.cjs output.cjs pdf-export.cjs raster.cjs routing.cjs controller.cjs machines.cjs discover.cjs; do
+            node -c "$f"
+          done

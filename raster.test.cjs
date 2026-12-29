@@ -93,3 +93,60 @@ test("native four and six plane files from fresh artwork for every workflow", as
     );
   }
 });
+
+test("2-bit Floyd-Steinberg FM screening, custom drop curves, and vertical 3x/4x sampling", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "raster-fm-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, "mid.png");
+  await sharp({
+    create: { width: 24, height: 24, channels: 3, background: { r: 120, g: 180, b: 60 } },
+  })
+    .png()
+    .toFile(file);
+  const s = {
+    mode: "Flex",
+    size: 25.4,
+    width: 25.4,
+    left: 0,
+    top: 0,
+    bed: 0,
+    copies: 1,
+    gap: 0,
+    overlap: 0,
+    gamma: 1,
+    crop: 0,
+    limit: 300,
+    passes: 4,
+    dpi: 72,
+    page: 1,
+    screen: false,
+    white: false,
+    gloss: false,
+  };
+  await rip(file, s, root);
+  const drops = [0, 64, 150, 255];
+  const outName = await encode(root, s, {
+    order: ["C", "M", "Y", "K"],
+    vertical: 3,
+    screening: "floyd",
+    drops,
+  });
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(root, outName, "manifest.json"), "utf8"),
+  );
+  assert.equal(manifest.screening, "floyd");
+  assert.deepEqual(manifest.drops, drops);
+  assert.equal(manifest.yDpi, 72 * 3);
+  const bin = fs.readFileSync(path.join(root, outName, manifest.files[0].name));
+  assert.equal(bin.readUInt32LE(8), 216);
+  assert.equal(bin.readUInt32LE(16), 216);
+
+  await assert.rejects(
+    encode(root, s, {
+      order: ["C", "M", "Y", "K"],
+      vertical: 1,
+      drops: [0, 200, 100, 255],
+    }),
+    /Drop curve/,
+  );
+});

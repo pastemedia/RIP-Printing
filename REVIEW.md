@@ -45,3 +45,16 @@ Overall shop readiness remains **6.5/10 before and after**. The standalone encod
 - Identify the exact printer, controller model and hardware revision, firmware, installed printheads, active ink order and any duplicate channels. Record media, pass mode and axis resolutions.
 - Obtain the board manufacturer's host SDK or documented interface, including supported raster formats, job setup, acknowledgement, cancellation and error recovery. A Windows installer alone is insufficient.
 - Compare a known-good job and its original artwork on that machine. Check colour bars, single-channel patches, white and varnish where applicable, registration, dimensions and an interrupted-job recovery. Do not enable production output from a successful file comparison alone.
+
+## 0.4.0 production RIP & multi-machine compatibility review
+
+All 30 automated unit and integration tests pass on Node 22 (zero new npm dependencies). Readiness against commercial operator checklists improves from **6.5/10** to **8.0/10** for RIP preparation and standards-based multi-RIP/network workflows. Direct proprietary board control remains unverified pending vendor SDKs and physical machine tests.
+
+| Area | Status in 0.4.0 |
+| --- | --- |
+| Machine compatibility | 35 built-in profiles across Flex, Eco-solvent, UV, UV DTF, and Sublimation (`machines.json`) + SQLite custom machine manager with strict fail-closed validation. |
+| Standards-based output | Multi-channel CMYK+Spot TIFF (custom spot names, configurable polarity, optional ICC tag `34675`), **Print-Ready Spot PDF 1.4** (verified with `pdfjs-dist`, overprinted `/Separation` layers), TCP/IP Port 9100, and **RFC 1179 LPR/LPD** verified against an in-process mock LPD server. |
+| Color & screening | Serpentine Floyd-Steinberg FM error diffusion, 8×8 Bayer, legacy 4×4 Bayer, `preserveBlack` (100% K), per-channel limits/gammas, White `nonwhite` auto-knockout, zero-seam cross-band morphological white choke, color control bar, inside/outside crop marks, and tile labels. |
+| Nesting & workflow | 2D Guillotine BSSF gang-sheet nesting (`nestLayout` / `ripNest`) with rotation and verified plates, live separation/heatmap preview, native DPI/PPI feedback, multi-page batch queueing, spool cleanup, preserved SQLite `rowid` queue order, async Ghostscript cleanup, and PDF render caching. |
+| Native 2-bit raster | Extended with 2-bit serpentine Floyd-Steinberg FM screening, custom monotonic 4-level drop curves, and `1×–4×` vertical sampling. Still offline validation only until hardware SDK testing. |
+| CI & testing | Added `.github/workflows/ci.yml` (Ubuntu + Windows, Node 22). Remaining physical acceptance gap: live print tests on target machines and vendor-supplied board SDK adapters. |

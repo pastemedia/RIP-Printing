@@ -16,5 +16,5 @@ cp package*.json "$dest/"
 (cd "$dest" && npm ci --omit=dev --os=win32 --cpu=x64 --no-audit)
 zig cc -target x86_64-windows-gnu -O2 -fno-exceptions -fno-rtti driver.cpp -lgdi32 -lcomdlg32 -luser32 -o "$dest/omega-driver.exe"
 zig cc -target x86_64-windows-gnu -O2 -fno-exceptions -fno-rtti raw.cpp -municode -lwinspool -luser32 -o "$dest/omega-raw.exe"
-cp raster.cjs output.cjs routing.cjs profiles.json engine.cjs controller.cjs main.cjs preload.cjs worker.cjs layout.js ui.js index.html style.css README.md "$dest/"
+cp raster.cjs output.cjs pdf-export.cjs routing.cjs profiles.json machines.json machines.cjs discover.cjs engine.cjs controller.cjs main.cjs preload.cjs worker.cjs layout.js ui.js index.html style.css README.md DRIVER-COMPATIBILITY.md "$dest/"
 makensis "-DSTAGE=$stage" installer.nsi

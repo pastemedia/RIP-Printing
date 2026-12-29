@@ -175,3 +175,141 @@ test(
     assert.deepEqual(fs.readFileSync(path.join(dest, sent[0])), data);
   },
 );
+
+test("TIFF export supports custom spot names and blackIsZero polarity", async (t) => {
+  const { src, target, s } = await setup(t, { mode: "UV DTF" });
+  const files = await exportPanels(src, target, s, {
+    spotNames: { White: "RDG_WHITE", Varnish: "RDG_GLOSS" },
+    spotPolarity: "blackIsZero",
+  });
+  const data = fs.readFileSync(path.join(target, files[0]));
+  assert.ok(data.includes(Buffer.from("RDG_WHITE")));
+  assert.ok(data.includes(Buffer.from("RDG_GLOSS")));
+  const tags = {};
+  for (let i = 0; i < data.readUInt16LE(8); i++)
+    tags[data.readUInt16LE(10 + i * 12)] = data.readUInt32LE(18 + i * 12);
+  // Under blackIsZero, opaque red pixel (0,0) has White=255 and transparent last pixel has Varnish=0.
+  assert.equal(data[tags[273] + 4], 255);
+  assert.equal(data[data.length - 1], 0);
+});
+
+test("inspectRawHeader parses 0x5555, PJL, and PostScript headers", () => {
+  const { inspectRawHeader } = require("./routing.cjs");
+  const { shape } = require("./raster.cjs");
+  const fmt = shape(320, 480, 360, 720, 6, 8);
+  const parsed = inspectRawHeader("job.prn", fmt.header);
+  assert.equal(parsed.format, "native-0x5555");
+  assert.equal(parsed.width, 320);
+  assert.equal(parsed.height, 480);
+  assert.equal(parsed.xDpi, 360);
+  assert.equal(parsed.yDpi, 720);
+  assert.equal(parsed.channels, 6);
+  assert.equal(parsed.passes, 8);
+  assert.equal(
+    inspectRawHeader("a.pcl", Buffer.from("@PJL JOB NAME=\"x\"\r\n")).format,
+    "pjl-pcl",
+  );
+  assert.equal(
+    inspectRawHeader("a.ps", Buffer.from("%!PS-Adobe-3.0\r\n")).format,
+    "postscript",
+  );
+});
+
+test(
+  "RFC 1179 sendLpr transfers control + data files against mock LPD server",
+  { timeout: 10000 },
+  async (t) => {
+    const net = require("node:net"),
+      { once } = require("node:events");
+    const { sendLpr } = require("./routing.cjs");
+    const src = fs.mkdtempSync(path.join(os.tmpdir(), "omlpr-"));
+    const payload = Buffer.from("LPR_PRINT_DATA_PAYLOAD_0123456789");
+    const file = path.join(src, "job.prn");
+    fs.writeFileSync(file, payload);
+    const handle = await fs.promises.open(file, "r");
+
+    let stage = 0;
+    let buf = Buffer.alloc(0);
+    let receivedQueue = "";
+    let receivedData = Buffer.alloc(0);
+    const server = net.createServer((socket) => {
+      socket.on("data", (chunk) => {
+        buf = Buffer.concat([buf, chunk]);
+        while (buf.length > 0) {
+          if (stage === 0 || stage === 1 || stage === 3) {
+            const nl = buf.indexOf(10);
+            if (nl === -1) return;
+            const line = buf.subarray(0, nl).toString("ascii");
+            buf = buf.subarray(nl + 1);
+            if (stage === 0) receivedQueue = line.slice(1);
+            stage++;
+            socket.write(Buffer.from([0]));
+          } else if (stage === 2) {
+            const zero = buf.indexOf(0);
+            if (zero === -1) return;
+            buf = buf.subarray(zero + 1);
+            stage++;
+            socket.write(Buffer.from([0]));
+          } else if (stage === 4) {
+            if (buf.length < payload.length + 1) return;
+            receivedData = Buffer.from(buf.subarray(0, payload.length));
+            buf = buf.subarray(payload.length + 1);
+            stage++;
+            socket.write(Buffer.from([0]));
+          } else {
+            return;
+          }
+        }
+      });
+    });
+    t.after(async () => {
+      server.close();
+      await handle.close();
+      fs.rmSync(src, { recursive: true, force: true });
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    await sendLpr(handle, payload.length, {
+      host: "127.0.0.1",
+      port: server.address().port,
+      queue: "RAW_UV",
+      jobName: "Banner1",
+    });
+    assert.equal(receivedQueue, "RAW_UV");
+    assert.deepEqual(receivedData, payload);
+  },
+);
+
+test("discoverAdapters loads valid adapters and reports malformed ones", async (t) => {
+  const { discoverAdapters } = require("./controller.cjs");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "omadapt-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.writeFileSync(
+    path.join(dir, "good.adapter.cjs"),
+    `module.exports = {
+      profile: {
+        vendor: "Hoson",
+        board: "H1",
+        firmware: "1.0",
+        model: "Test",
+        inkSet: "CMYK",
+        media: "Vinyl",
+        direction: "Bidirectional",
+        dpi: 360,
+        passes: 4
+      },
+      identify: async () => ({}),
+      begin: async () => ({})
+    };`,
+  );
+  fs.writeFileSync(
+    path.join(dir, "bad.adapter.cjs"),
+    `module.exports = { profile: { vendor: "Unknown" } };`,
+  );
+  fs.writeFileSync(path.join(dir, "ignored.js"), `throw Error("should not run");`);
+  const res = await discoverAdapters(dir);
+  assert.equal(res.loaded.length, 1);
+  assert.equal(res.loaded[0].file, "good.adapter.cjs");
+  assert.equal(res.errors.length, 1);
+  assert.equal(res.errors[0].file, "bad.adapter.cjs");
+});

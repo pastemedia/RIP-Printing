@@ -147,4 +147,56 @@ async function transfer(folder, adapter, signal) {
     throw error;
   }
 }
-module.exports = { transfer, readBands };
+async function discoverAdapters(adaptersDir) {
+  const loaded = [];
+  const errors = [];
+  let entries;
+  try {
+    entries = await fs.readdir(adaptersDir, { withFileTypes: true });
+  } catch (e) {
+    if (e.code === "ENOENT") return { loaded, errors };
+    throw e;
+  }
+  const resolvedRoot = path.resolve(adaptersDir);
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".adapter.cjs")) continue;
+    const full = path.resolve(resolvedRoot, entry.name);
+    if (!full.startsWith(resolvedRoot + path.sep)) continue;
+    try {
+      const mod = require(full);
+      const adapter = mod && typeof mod === "object" ? mod : null;
+      if (
+        !adapter ||
+        !adapter.profile ||
+        typeof adapter.profile !== "object" ||
+        typeof adapter.identify !== "function" ||
+        typeof adapter.begin !== "function"
+      ) {
+        throw Error("Adapter must export { profile, identify(), begin() }");
+      }
+      const p = adapter.profile;
+      if (
+        !["Hoson", "BYHX", "Senyang"].includes(p.vendor) ||
+        !["board", "firmware", "model", "inkSet", "media", "direction"].every(
+          (k) => typeof p[k] === "string" && p[k].trim(),
+        ) ||
+        !Number.isInteger(p.dpi) ||
+        p.dpi <= 0 ||
+        !Number.isInteger(p.passes) ||
+        p.passes < 1
+      ) {
+        throw Error("Adapter profile is missing required verified fields");
+      }
+      loaded.push({
+        file: entry.name,
+        path: full,
+        profile: structuredClone(p),
+      });
+    } catch (e) {
+      errors.push({ file: entry.name, error: e.message });
+    }
+  }
+  return { loaded, errors };
+}
+
+module.exports = { transfer, readBands, discoverAdapters };

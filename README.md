@@ -1,92 +1,89 @@
-# Omega RIP & Print Pro 0.3.0
+# Omega RIP & Print Pro 0.4.0
 
-Windows x64 engineering preview for RIP and print operators. This is a separate program from Signage Studio. It runs locally. The unsigned installer targets the current user. Test on a non-production workstation first.
+Windows x64 wide-format RIP and print preparation workstation. This is a standalone desktop application that runs locally without cloud dependencies. The unsigned installer targets the current user. Test on a non-production workstation and staging folder before production printing.
 
-## Standalone development
+## What's new in 0.4.0
 
-Clone https://github.com/pastemedia/RIP-Printing.git and run the development commands below from the repository root. Keep RIP changes and issues here. The source includes both Windows helpers. Generated installers, vendor downloads, and local printer configuration stay outside version control.
+- **35 built-in machine profiles (`machines.json`) + custom machine manager** across all five categories (**Flex**, **Eco-solvent**, **UV**, **UV DTF**, **Sublimation**): Roland (TrueVIS, VersaCAMM, VersaUV, Texart), Mimaki (JV330, CJV300, JFX200, UJF-6042, TS330), Mutoh (XpertJet 1641SR/1642WR), Epson (SureColor S80600, F9470/F10070), HP (Latex 700/800), Canon (Arizona 1300), Fujifilm (Acuity Prime), plus Hoson, BYHX, Senyang, UMC/Ricoh, and Generic profiles.
+- **Print-Ready Spot PDF 1.4 export (`pdf-export.cjs`)** alongside enhanced **CMYK + Spot TIFF export (`output.cjs`)**: streams verified CMYK bands with overprinted named `/Separation` spot layers (e.g., `RDG_WHITE`/`RDG_GLOSS`, `White`/`Clear`, `Spot_White`/`Overcoat`), optional CMYK ICC embedding (TIFF tag `34675` / PDF `/ICCBased`), and configurable TIFF spot polarity (`WhiteIsZero` or `BlackIsZero`).
+- **Universal standards-based transports (`routing.cjs`)**: hot-folder export (TIFF/PDF/PRN), local OEM receiver (`127.0.0.1:9100`), network **TCP/IP RAW (port 9100)**, authentic **RFC 1179 LPR/LPD (port 515)** with single-byte ACK verification, and Windows RAW spooling.
+- **Print-grade color & screening pipeline (`engine.cjs`, `raster.cjs`)**:
+  - **Serpentine Floyd-Steinberg FM error diffusion** and **8×8 Bayer** ordered screening (alongside legacy 4×4 Bayer and continuous-tone 8-bit).
+  - **Pure black preservation (`100% K`)**, **per-channel ink limits**, and **per-channel gamma** LUTs.
+  - **White & Varnish generation modes** (`opacity`, `nonwhite` auto-knockout on opaque white backgrounds, `flood`, `inverse`) with **zero-seam cross-band separable morphological white choke (0–10 px)**.
+  - **Inside L-ticks / outside crop / crosshair marks**, pure single-channel **color/nozzle control bar**, and **tile overlap labels**.
+  - **2-bit native raster FM screening**, custom monotonic **4-level drop curves**, and **1×–4× vertical sampling ratios**.
+- **2D gang-sheet nesting (`layout.js`, `ripNest`)**: deterministic Guillotine Best-Short-Side-Fit packer with optional 90° rotation for roll and flatbed media, utilization percentage, and standard verified separation plates.
+- **Reliability & operator UX**:
+  - Native physical dimension detection and effective PPI warnings, multi-page batch queueing, live separation/spot/ink-limit heatmap preview switcher, and spool cleanup.
+  - Preserved queue order across restarts (`ON CONFLICT` SQLite updates instead of `INSERT OR REPLACE`), single-instance window focus, async Ghostscript EPS conversion with cancel/timeout cleanup, persistent file descriptors per panel, and PDF render caching across bands and copies.
+  - Local SDK adapter plugin discovery (`controller.cjs` `discoverAdapters`) scanning `<userData>/spool/adapters/*.adapter.cjs`.
 
-## Native raster export · offline verification
+## Hardware & OEM Honesty Boundary
 
-This build can pack the local ink plates without running an OEM RIP. Direct board control is unavailable. The separate legacy file-transfer commands do not convert this format or validate a printer.
+No proprietary closed Hoson, BYHX, Senyang, Roland, Mimaki, Mutoh, Epson, HP, Canon, or Fujifilm USB/board firmware protocol has been reverse-engineered or fabricated. Compatible output for all listed machines is delivered through **documented, standards-based interfaces** (CMYK+Spot TIFF, Print-Ready Spot PDF 1.4, TCP/IP port 9100, RFC 1179 LPR/LPD, hot folders, Windows GDI/RAW spooler) or a vendor-supplied local adapter plugin implementing `controller.cjs`. Verify every printer, ink set, spot name, scale, and color profile on a test print before production.
 
-1. Set the artwork, output DPI, media, ink channels and passes. Leave binary screening off. A 720 dpi input is available for high-resolution tests.
-2. Queue and process the job, then select **Native raster**. Review the ordered list of channels. The default is the plate order, which may differ from the physical machine. Each active plate must appear once.
-3. Choose the vertical sampling ratio. Double sampling repeats each source row with two different screen phases. It does not add artwork detail.
-4. Select **Encode panels** and then **Raster folder**. One .raster file per panel and manifest.json are saved locally. Keep them offline. Do not rename them for a RAW queue.
+## Supported Machine Categories
 
-The experimental format starts with a 48-byte little-endian header and stores 2-bit levels in plane rows, high bits first, aligned to eight bytes. Only the six-channel example at 720 × 1440 dpi has a reference. Other resolutions, channel counts, ink ordering, the assumed pass field, and the screening curve are unqualified. The 4 × 4 ordered screen uses uniform levels. It does not calibrate physical drops, linearise individual heads, or encode motion, interlacing or curing commands.
+| Category | Built-in Machine Families | Standard Output Paths |
+| --- | --- | --- |
+| **Flex** | BYHX KM512i/KM1024i 3.2m, Hoson i3200/Starfire 3.2m, UMC/Ricoh Gen5 3.2m, Generic 3.2m | Hot-folder TIFF/PDF, TCP 9100, LPR, Windows RAW |
+| **Eco-solvent** | Roland TrueVIS VG3/SG3 & VS-640i, Mimaki JV330/CJV300, Mutoh XpertJet 1641SR Pro, Epson SureColor S80600, HP Latex 700/800, Hoson/BYHX/Senyang 1.8m, Generic 1.6m | Hot-folder PDF/TIFF, TCP 9100, LPR, Windows RAW |
+| **UV** | Mimaki JFX200-2513 EX & UJF-6042 MkII, Roland VersaUV LEF2-300, Canon Arizona 1300, Fujifilm Acuity Prime, Hoson/BYHX 2513, Senyang 6090, Generic 2440×1220 | Spot PDF/TIFF (`White`/`Clear`/`RDG_WHITE`/`RDG_GLOSS`), TCP 9100, LPR, Windows RAW |
+| **UV DTF** | Hoson 60cm i3200-U1, BYHX 60cm, Senyang 30cm/60cm XP600, Generic 600mm | Spot PDF/TIFF (`White` + `Varnish` with choke), TCP 9100, LPR, Windows RAW |
+| **Sublimation** | Epson SureColor F9470/F10070, Mimaki TS330-1600, Mutoh XpertJet 1642WR Pro, Roland Texart RT-640, Hoson/BYHX i3200-A1 1.9m, Generic 1.62m | Mirrored CMYK TIFF/PDF, TCP 9100, LPR, Windows RAW |
 
-The ten downloaded Armyjet ZIPs contained one TEST.prt, in the SY A3 textile DTF package. This is a different workflow from UV DTF. Run `unzip -p dist/OEM/2H-SY-DTF-A3-XP600.zip '*TEST.prt' | node check-sample.cjs` to check the complete reference in memory. The check verifies lossless repacking of existing levels only. The [independent format notes](https://github.com/edray28/PRN-Viewer) describe a different printer and several header differences. Neither source establishes the proprietary controller protocol.
+Custom shop machines (dimensions, default DPI, mirror, spot channel names, host/port/LPR queue) can be added, persisted in SQLite, and deleted directly from **Manage** next to **Machine profile**.
 
 ## First run
 
-1. Open **Omega RIP and Print Pro** from Start. Import trusted PNG, JPEG, TIFF or PDF artwork. For EPS install an up-to-date Ghostscript separately and put `gswin64c.exe` on PATH. Only the selected source page is printed. Requeue other pages individually.
-2. Choose Flex, Eco-solvent, UV, UV DTF or Sublimation. Preset dimensions are examples. Set the measured media width, bed length (zero for rolls), print width, DPI and copies. Verify mirror for sublimation. The starting 200 mm width is a manual target, independent of file DPI. Fit zoom is a screen preview.
-3. Check each panel. Copies fill rows with the selected gap. Oversize widths tile horizontally with overlap. A fixed bed paginates vertically. Crop removes the same percentage on all edges before scaling. Marks print **inside** the image. White and varnish follow rendered opacity, including opaque white backgrounds. They do not extract PDF spot colours. Passes and direction are notes only.
-4. Set the CMYK profile, tone gamma and total process ink limit. The generic output is for testing. Save and recall one preset per workflow. The print preview shows RGB before conversion. Input is rasterised to sRGB, including PDF artwork. The native Sharp/libvips pipeline uses LittleCMS for CMYK conversion. The optional 4 × 4 ordered screen is experimental. It does not encode head firing data.
-5. **Add to queue** then **Start queue**. The queue starts held after restart. Hold takes effect after the current job. Cancel stops a queued or active RIP. Interrupted jobs return to the queue for a clean restart. Ready means files were generated. It does not confirm printing.
-6. **Plates** opens the job directory. Each TIFF is 8-bit WhiteIsZero with a full media width and embedded DPI. Zero means no ink. The JSON report lists settings, geometry, media area and equivalent solid ink coverage in square metres. Coverage is not ink volume. The RGB proof is capped at 4096 pixels on its longest side.
+1. Open **Omega RIP and Print Pro**. Import trusted PNG, JPEG, TIFF, PDF, or EPS artwork (EPS requires Ghostscript `gswin64c.exe` / `gs` on `PATH`).
+2. Select a **Printer workflow** and **Machine profile** (or click **Manage** to add a custom machine).
+3. Use **Native size** when physical dimensions are embedded, check effective PPI warnings, adjust layout, copies, crop, mirror, marks (**Crosshair**, **Inside L-ticks**, **Outside crop**), **Color bar**, and **Tile overlap labels**.
+4. For UV / UV DTF, configure **White mode** (`opacity`, `nonwhite` auto-knockout, `flood`, `inverse`), **White choke (px)**, and **Varnish mode**. Switch the preview dropdown (**Composite**, **C/M/Y/K**, **White spot**, **Varnish spot**, **Ink heatmap**) to inspect separations before ripping.
+5. Choose screening (**Continuous tone** for exporting to another RIP/PDF/2-bit encoder, or **Floyd-Steinberg FM** / **Bayer 8×8** / **Bayer 4×4** for direct binary plates), **Preserve pure black (100% K)**, per-channel limits, and ICC profile.
+6. Click **Add to queue** (or add multiple artworks to **Gang sheet / Nesting** and click **Queue nested sheet**), then **Start queue**.
+7. On a **Ready** job, click **Send to RIP** to export **CMYK + Spot TIFF panels** or a **Print-Ready Spot PDF (1.4)** with machine-appropriate spot names, polarity, and optional ICC embedding.
+8. Use **Print OEM file** in the top bar only for pre-encoded PRN/PRT/PS/PCL files destined for a local OEM receiver (`127.0.0.1:9100`), BYHX hot folder, **Network TCP/IP (9100)**, **Network LPR/LPD (515)**, or **Windows RAW queue**.
 
-## Printer output
+## Native raster export · offline verification
 
-**Print RGB proof** opens the OS dialog for a low-resolution check. For full-resolution printing through a Windows driver, turn off spot channels and enable **Include Windows RGB spool** before queueing. After RIP choose **Print via Windows**, select the installed printer, configure media in printer properties, and confirm. The C++ GDI adapter uses the printable origin and checks every panel against the printable area. Set the application width within the driver's printable width. Turn off driver scaling and verify a measured coupon first. Windows controls colour, screening and device settings. RGB output bypasses plate ICC, gamma and ink limits. Monitor or cancel submitted jobs in Windows. Avoid submitting twice.
+The experimental `0x5555` encoder (`raster.cjs`) packs verified 8-bit continuous-tone plates into 2-bit plane rows aligned to 8 bytes. It supports:
+- Channel ordering permutation (each active plate exactly once)
+- Vertical sampling ratios `1×`, `2×`, `3×`, `4×` (bounded by `yDpi <= 3600`)
+- Screening: **Ordered 4×4 (legacy)** or **Floyd-Steinberg FM (2-bit serpentine)**
+- Monotonic 4-level drop curves (`[0, 85, 170, 255]`, `[0, 64, 150, 255]`, `[0, 96, 185, 255]`)
 
-No proprietary Hoson, BYHX, Senyang, white/varnish controller or printhead protocol has been implemented or certified. Do not send these files as raw controller data. Validate every printer, ink, media and profile combination before production. The Windows adapter requires physical testing.
+Run `node compare-raster.cjs panel-001.raster reference.prt` to perform byte-level differential verification (exit code `0` = identical, `1` = differences, `2` = error). Do not send unverified `0x5555` files directly to a live board without vendor confirmation.
 
-## OEM printing in 0.2.0
+## Development & CI
 
-**Start with a test folder outside the production queue.** The Windows app does not install or launch OEM software. Obtain licensed and signed software for the exact model. Keep Windows driver signature enforcement enabled, even if an older OEM manual suggests disabling it. Do not flash bundled firmware. OEM package names describe examples, not hardware detection.
+```sh
+ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci   # headless/CI dependency install
+npm ci                                   # full desktop install
+npm test                                 # runs all 30 unit & integration tests
+npm start                                # launch Electron desktop app
+```
 
-### From artwork
+- Build Windows native helpers with Zig 0.13: `npm run build:driver`.
+- Build Windows NSIS installer: `npm run dist` (or Linux cross-build via `bash package-windows.sh /path/to/electron-v39.8.10-win32-x64.zip`).
+- GitHub Actions CI (`.github/workflows/ci.yml`) runs `npm test` and syntax checks across Node 22 on Ubuntu and Windows.
+- Desktop smoke test: start Electron with `--user-data-dir=/tmp/rip-check --remote-debugging-port=9227`, then run `python smoke.py /tmp/rip-check`.
 
-1. Extract Omega-ICC.zip into its own folder. Select the workflow and choose **OEM profile library** under Ink channels. Match the machine, head count, media and print mode before choosing **Load from Omega-ICC folder**. The first use asks for the extracted folder. The app checks SHA-256 before importing. These PhotoPrint profiles are candidates for testing. Profile names refer to OEM modes and may use asymmetric resolutions. Omega's DPI sets input raster size independently. The pass count is a note. No flex solvent profile has been identified.
-2. Disable binary screening. Run the queue. Choose **Send to RIP** on a ready job and select a test folder. Each panel becomes a single CMYK TIFF. UV jobs can contain White and Varnish as additional Photoshop spot samples with opaque ink represented by zero. Software that ignores the Photoshop metadata can drop or misinterpret them. Inspect every separation in the receiving application and confirm scale, layer order, overprint, ink limits and colour settings. Avoid double conversion. Re-RIP jobs from 0.1.0 if verification data is missing.
-3. After validation, choose a configured TIFF hot folder, such as RIIN Tools → Hot Folder (English manual page 35). A watched folder may print immediately. All panels are checked before publishing the first file. File publication is atomic per panel only. Check for partial delivery before repeating. The receiving RIP encodes board commands. Never send TIFFs directly to a RAW queue.
+## Controller SDK adapter plugins
 
-### From a printer-ready file
+`controller.cjs` exposes `transfer(folder, adapter, signal)` and `discoverAdapters(adaptersDir)`. Any vendor-supplied adapter placed at `<userData>/spool/adapters/<name>.adapter.cjs` exporting `{ profile, identify(), begin() }` is validated before being listed or executed inside the utility worker process. See [CONTROLLER-SDK-REQUEST.md](CONTROLLER-SDK-REQUEST.md) for the bilingual hardware integration checklist.
 
-Use **Print OEM file** only for a PRN or PRT already encoded for the exact target. An extension alone cannot identify the machine. These paths bypass Omega's artwork, colour and layout settings. The family selection chooses a transfer method. It cannot detect the connected board.
+## USB & LAN machine auto-detection (`discover.cjs`)
 
-| Destination | Required setup | Evidence |
-| --- | --- | --- |
-| Hoson | Start the correct PrintExp build. Confirm that it owns 127.0.0.1 port 9100. | Armyjet HS eco-solvent and UV DTF Project.ini files specify the local address and port. |
-| BYHX | Select a PRN, then the configured Printer Manager PRN hot folder. Verify the watcher in the installed build. | Armyjet eco-solvent and sublimation packages include Joblist.xml with a HotFolder entry and PRN records. Do not reuse the example paths. |
-| Senyang candidate | Verify the local receiver with the supplier before using port 9100. | A separate Armyjet SY A3 textile DTF guide describes this local RAW port. It does not establish Senyang identity or UV DTF compatibility. |
-| Windows RAW | Choose an installed printer queue documented to accept the exact file format. | Uses the Windows spooler with data type RAW and reports the Windows job ID. |
+Click **Detect USB / LAN** in the header (or **Detect** next to **Machine profile**) to run a read-only discovery scan:
 
-Only one local receiver can own the port. Close unrelated receiver programs. The local transfer confirms bytes written, not device acceptance. Check the OEM queue before any retry. An autotest file from a different printer is unsafe. Windows GDI RGB proof or driver output remains separate. No printer was physically tested.
-
-OEM sources include [Armyjet technical downloads](https://www.armyjetprinter.com/download/), [Hoson RIIN drivers](https://en.hosonsoft.com/service/) and [Hoson software](https://en.hosonsoft.com/service/?page=2). DPF files belong in the compatible RIIN version. They are not Windows spooler drivers. VPrintExp is for single-pass machines.
+- **USB & OS printer queues:** Enumerates connected USB devices (Windows `Win32_PnPEntity` / `Get-Printer`, Linux `/sys/bus/usb/devices`) matching known OEM VIDs (`Roland`, `Mimaki`, `Mutoh`, `Epson`, `HP`, `Canon`, `Fujifilm`), printer-class devices, and installed print queues. Ambiguous USB bridge chips (`Cypress`, `FTDI`, `WCH`) are tagged `low` confidence.
+- **LAN discovery:** Sends multicast **mDNS/DNS-SD** PTR queries (`_pdl-datastream._tcp.local`, `_printer._tcp.local`, `_ipp._tcp.local`), runs bounded-concurrency **zero-byte TCP probes** on ports `9100` (RAW) and `515` (LPR) across local `/24` subnets (plus optional explicit IP/CIDR and `127.0.0.1:9100` for PrintExp), and enriches responding hosts via read-only **SNMPv1** (`sysDescr`, `hrDeviceDescr`, `prtGeneralPrinterName`).
+- **Safety:** Discovery **never writes print bytes** to raw TCP ports, never auto-starts jobs, and never modifies settings until the operator clicks **1-Click Install**, **Apply only**, or **Customize…**.
+- **1-Click Install:** Clicking **1-Click Install** on any detected device idempotently saves the matched machine profile in SQLite, creates its dedicated output/hot folder (`<userData>/spool/machines/<id>/output`), writes `machine-setup.json` and `README-SETUP.txt`, seeds a default workflow preset only if none exists for that mode, checks read-only OS queue/companion RIP readiness, defaults **Send to RIP** to that hot folder, and shows an allowlisted **Official driver ↗** link if vendor software is not yet installed. No installers are silently downloaded or executed.
 
 ## Limits and storage
 
-- Raster input is limited to 64 million pixels per image. Output is processed in bands with a maximum of 150,000 pixels across, 4 billion pixels per panel and 500 panels. Allow 4 to 6 bytes per output pixel for plates, plus 4 for optional driver data, proofs and temporary files.
-- The local Electron user-data folder contains `spool` with imported sources, profiles, job outputs and SQLite history. Delete removes a job and generated output. Imported files and profile copies persist across deletion and uninstall. Back up before clearing storage.
-- This preview has no printer calibration wizard, independent per-channel linearisation curves, mixed-artwork nesting, machine telemetry or proprietary multi-ink output.
-
-## Development
-
-Use Node 22.13+ and run `npm ci`, `npm test` and `npm start` in this directory. Build the Windows helper with Zig 0.13 using `npm run build:driver`. On Windows, `npm run dist` builds an NSIS package. For a Linux cross-build use `bash package-windows.sh /path/to/electron-v39.8.10-win32-x64.zip` with Zig 0.13, unzip and makensis on PATH. The script checks the archive against the npm Electron checksum.
-
-For the desktop test start Electron with an empty disposable profile, `--user-data-dir=/tmp/rip-check --remote-debugging-port=9227`. Run `python smoke.py /tmp/rip-check` with Python Playwright and Pillow. Close the debugging instance afterward. Never enable remote debugging on a production workstation.
-
-## Controller integration status
-
-The source includes an internal transfer interface in `controller.cjs`. There are no hardware adapters registered or connected to the UI. No board model, firmware or print mode is qualified. The OEM file paths below are separate from this internal SDK interface.
-
-The RIP records pixel dimensions and per-ink SHA-256 checksums in the job report. Re-RIP older jobs before transfer. The interface checks the entire job before identifying the controller. A trusted adapter must supply a supported profile, identify the actual device, and stage ordered 8-bit ink planes through begin/write/finish/abort. Data is top-down with zero for no ink. Only finish may release staged data for printing. Do not retry uncertain submissions automatically. The adapter must implement vendor-specific screening, channel mapping, transport and status handling according to the actual board documentation. Mock tests use invented device identities with no network connection.
-
-For each printer supply the model, board revision, firmware, printhead layout, ink order, controller application/version, and applicable OEM SDK or supported print interface documentation. Confirm device identity, rejection of incompatible jobs, cancellation, and measured test prints on each target configuration before enabling it.
-
-## Compare a panel with a known-good print file
-
-Use the same artwork, panel dimensions, resolution, passes, screening and physical ink order as the reference. Keep both files local and close any application writing to them.
-
-```sh
-node compare-raster.cjs panel-001.raster reference.prt
-```
-
-The first file must use Omega's experimental layout. The tool compares header fields and file lengths first. If those agree, it streams both payloads and reports the first differing two-bit level. Byte, row, plane and x positions start at zero. Look up the plane in the manifest's order array. A padding flag marks differences beyond the printable width.
-
-Exit code 0 means byte equality, 1 means differences and 2 means invalid input or a read failure. A match applies only to that file. It cannot establish USB or Ethernet framing, ink mapping, printer readiness or completion. The [Hoson PrintExp notes](https://github.com/dounix/hoson) describe a software listener. Do not use that port as a board endpoint.
+- Raster input limit: 64 million pixels per image. Output is streamed in bounded bands up to 150,000 px wide, 4 billion px per panel, and 500 panels.
+- Use **Clean** in the queue header to remove unreferenced imported artwork, `.eps.pdf` caches, and unreferenced `.icc` copies from `spool/`.

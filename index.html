@@ -14,6 +14,7 @@
       <strong
         ><i>Ω</i> Omega <span>RIP &amp; Print</span> <small>PRO</small></strong
       >
+      <button id="detectOpen">Detect USB / LAN</button>
       <button id="rawOpen">Print OEM file</button>
       <button id="add" class="primary">＋ &nbsp; Import artwork</button>
     </header>
@@ -25,14 +26,52 @@
           <option>Hoson</option>
           <option>BYHX</option>
           <option>Senyang</option>
+          <option>Roland</option>
+          <option>Mimaki</option>
+          <option>Mutoh</option>
+          <option>Epson</option>
+          <option>HP</option>
+          <option>Canon</option>
+          <option>Fujifilm</option>
+          <option>Generic</option>
         </select></label
       >
+      <label id="formatLabel" hidden
+        >Output format<select id="exportFormat">
+          <option value="tiff">CMYK + Spot TIFF panels</option>
+          <option value="pdf">Print-Ready Spot PDF (1.4)</option>
+        </select></label
+      >
+      <div id="spotOptions" hidden>
+        <div class="row2">
+          <label>White spot name<input id="spotWhiteName" value="White" /></label>
+          <label>Varnish spot name<input id="spotVarnishName" value="Varnish" /></label>
+        </div>
+        <div class="row2">
+          <label id="polarityLabel"
+            >TIFF spot polarity<select id="spotPolarity">
+              <option value="whiteIsZero">WhiteIsZero (0 = ink)</option>
+              <option value="blackIsZero">BlackIsZero (255 = ink)</option>
+            </select></label
+          >
+          <label class="check"><input type="checkbox" id="embedIcc" /> Embed ICC profile</label>
+        </div>
+      </div>
       <label id="routeLabel"
         >Destination<select id="route">
           <option value="manager">Local OEM software</option>
           <option value="windows">Windows RAW queue</option>
+          <option value="tcp">Network TCP/IP (9100)</option>
+          <option value="lpr">Network LPR / LPD (515)</option>
         </select></label
       >
+      <div id="netFields" hidden>
+        <div class="row2">
+          <label>Printer / RIP host<input id="netHost" placeholder="192.168.1.50" /></label>
+          <label>Port<input id="netPort" type="number" value="9100" /></label>
+        </div>
+        <label id="lprQueueLabel" hidden>LPR queue name<input id="lprQueue" value="RAW" /></label>
+      </div>
       <label id="queueLabel"
         >Windows RAW queue<select id="printer"></select
       ></label>
@@ -47,12 +86,27 @@
       <h2>Native raster · offline test</h2>
       <p id="rasterName"></p>
       <label>Output resolution<select id="vertical"></select></label>
+      <div class="row2">
+        <label
+          >2-bit screening<select id="rasterScreening">
+            <option value="bayer4">Ordered 4×4 (legacy)</option>
+            <option value="floyd">Floyd-Steinberg FM</option>
+          </select></label
+        >
+        <label
+          >Drop curve<select id="rasterDrops">
+            <option value="uniform">Uniform [0,85,170,255]</option>
+            <option value="light">Light highlights [0,64,150,255]</option>
+            <option value="dense">Dense midtones [0,96,185,255]</option>
+          </select></label
+        >
+      </div>
       <label
         >Ink order, separated by commas<input id="inkOrder" autocomplete="off"
       /></label>
       <p>
-        2-bit ordered screening · 8-byte row alignment. Double vertical sampling
-        uses the same source row twice with separate screen phases.
+        2-bit screening · 8-byte row alignment. Higher vertical ratios repeat
+        source rows with separate screen phases.
       </p>
       <p>
         Experimental 0x5555 format. Check the ink order and pass value. Board
@@ -64,9 +118,69 @@
         ><button class="primary" id="encode">Encode panels</button>
       </div>
     </dialog>
+    <dialog id="machineDialog">
+      <h2>Manage custom machines</h2>
+      <div id="customMachineList"></div>
+      <form id="machineForm" class="mform">
+        <input type="hidden" name="id" />
+        <label class="wide">Machine name<input name="name" required placeholder="My UV 6090 Printer" /></label>
+        <label>Brand<input name="brand" value="Custom" /></label>
+        <label>Workflow<select name="mode"></select></label>
+        <label>Width (mm)<input type="number" name="width" value="600" /></label>
+        <label>Bed length (mm, 0=roll)<input type="number" name="bed" value="0" /></label>
+        <label>Default DPI<select name="defaultDpi">
+          <option>72</option><option>150</option><option>300</option>
+          <option selected>360</option><option>600</option><option>720</option><option>1200</option>
+        </select></label>
+        <label>Controller<select name="controller">
+          <option>Generic</option><option>Hoson</option><option>BYHX</option><option>Senyang</option>
+          <option>Roland</option><option>Mimaki</option><option>Mutoh</option><option>Epson</option>
+          <option>HP</option><option>Canon</option><option>Fujifilm</option>
+        </select></label>
+        <label>White spot name<input name="spotWhite" value="White" /></label>
+        <label>Varnish spot name<input name="spotVarnish" value="Varnish" /></label>
+        <label>Host / IP (optional)<input name="host" placeholder="192.168.1.50" /></label>
+        <label>Port<input type="number" name="port" value="9100" /></label>
+        <label>LPR queue<input name="lprQueue" placeholder="RAW" /></label>
+        <label class="check"><input type="checkbox" name="mirror" /> Mirror default</label>
+        <label class="check"><input type="checkbox" name="white" /> White</label>
+        <label class="check"><input type="checkbox" name="gloss" /> Varnish</label>
+        <p id="machineMsg" class="wide" role="status"></p>
+        <div class="actions wide">
+          <button type="button" id="machineClose">Close</button>
+          <button type="submit" class="primary">Save machine</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="detectDialog">
+      <h2>Detect machines (USB &amp; LAN)</h2>
+      <p class="info">
+        Read-only scan: never sends print bytes to raw ports (9100 / 515) or
+        auto-starts jobs.
+      </p>
+      <div class="row2">
+        <label class="check"><input type="checkbox" id="detectUsb" checked /> USB &amp; OS queues</label>
+        <label class="check"><input type="checkbox" id="detectLan" checked /> LAN (mDNS / 9100 / LPR / SNMP)</label>
+      </div>
+      <label
+        >Optional IP or /24 subnet<input
+          id="detectTarget"
+          placeholder="Auto LAN, or 192.168.1.50 / 192.168.1.0/24"
+          autocomplete="off"
+      /></label>
+      <p id="detectStatus" role="status"></p>
+      <div id="detectResults"></div>
+      <div class="actions">
+        <button type="button" id="detectClose">Close</button>
+        <button type="button" id="runDetect" class="primary">Scan USB &amp; LAN</button>
+      </div>
+    </dialog>
     <main>
       <aside>
-        <h2>Print queue <b id="count">0</b></h2>
+        <h2>
+          Print queue <b id="count">0</b>
+          <button id="cleanSpool" class="tiny" title="Remove unreferenced spool files">Clean</button>
+        </h2>
         <div class="actions"><button id="hold">▶ Start queue</button></div>
         <div id="jobs"></div>
       </aside>
@@ -74,6 +188,17 @@
         <nav>
           <strong id="name">Media preview</strong
           ><select id="page" aria-label="Artwork page" hidden></select
+          ><button id="queuePages" class="tiny" hidden>Queue pages</button
+          ><select id="viewChannel" aria-label="Separation view">
+            <option value="rgb">Composite</option>
+            <option value="C">Cyan (C)</option>
+            <option value="M">Magenta (M)</option>
+            <option value="Y">Yellow (Y)</option>
+            <option value="K">Black (K)</option>
+            <option value="White">White spot</option>
+            <option value="Varnish">Varnish spot</option>
+            <option value="limit">Ink heatmap</option>
+          </select
           ><button id="minus">−</button><span id="percent">100%</span
           ><button id="plus">+</button><button id="fit">Fit</button>
         </nav>
@@ -109,6 +234,7 @@
         </section>
         <footer>
           <span id="measure">No artwork</span
+          ><button id="nativeSize" class="tiny" hidden>Native size</button
           ><select hidden id="panel" aria-label="Panel"></select>
         </footer>
       </article>
@@ -118,6 +244,14 @@
           <label class="wide"
             >Printer workflow<select name="mode"></select
           ></label>
+          <div class="wide machine-row">
+            <label>Machine profile<select id="machine"></select></label>
+            <button type="button" id="detectBtn" class="tiny">Detect</button>
+            <button type="button" id="manageMachines" class="tiny">Manage</button>
+          </div>
+          <div class="wide info" id="machineNotes"></div>
+          <button type="button" id="openDriver" class="wide tiny" hidden>Official driver ↗</button>
+          <button type="button" id="openHotFolder" class="wide tiny" hidden>Open machine hot folder</button>
           <label class="wide">Media preset<input name="media" /></label>
           <label>Width (mm)<input type="number" name="width" /></label
           ><label>Bed (0 = roll)<input type="number" name="bed" /></label>
@@ -125,11 +259,11 @@
           <label
             >Print width<input type="number" name="size" value="200" /></label
           ><label>Copies<input type="number" name="copies" value="1" /></label>
-          <label>Gap<input type="number" name="gap" value="3" /></label
+          <label>Gap<input type="number" name="gap" value="3" /></label>
           ><label
             >Tile overlap<input type="number" name="overlap" value="10"
           /></label>
-          <label>Left offset<input type="number" name="left" value="0" /></label
+          <label>Left offset<input type="number" name="left" value="0" /></label>
           ><label>Top offset<input type="number" name="top" value="0" /></label>
           <label
             >Crop per edge %<input type="number" name="crop" value="0" /></label
@@ -147,26 +281,82 @@
           <label><input type="checkbox" name="turn" /> Rotate 90°</label
           ><label><input type="checkbox" name="mirror" /> Mirror</label>
           <label class="wide"
-            ><input type="checkbox" name="marks" /> Corner marks inside
-            print</label
+            ><input type="checkbox" name="marks" /> Corner marks</label
           >
+          <label
+            >Mark style<select name="markStyle">
+              <option value="crosshair">Crosshair</option>
+              <option value="inside">Inside L-ticks</option>
+              <option value="outside">Outside crop</option>
+            </select></label
+          >
+          <label class="check"><input type="checkbox" name="colorBar" /> Color bar</label>
+          <label class="wide"><input type="checkbox" name="tileMarks" /> Tile overlap labels</label>
           <h3>Ink channels</h3>
           <div class="wide" id="inks"><b>C</b><b>M</b><b>Y</b><b>K</b></div>
           <div class="wide" id="warning">
-            White and varnish follow opacity. Opaque backgrounds receive full
+            Configure White and Varnish modes below. Preview approximates spot
             coverage.
           </div>
           <label><input type="checkbox" name="white" /> White</label
           ><label><input type="checkbox" name="gloss" /> Varnish</label>
           <label
+            >White mode<select name="whiteMode">
+              <option value="opacity">Opacity mask</option>
+              <option value="nonwhite">Non-white (auto-knockout)</option>
+              <option value="flood">Solid flood</option>
+              <option value="inverse">Inverse alpha</option>
+            </select></label
+          >
+          <label>White choke (px)<input name="whiteChoke" type="number" min="0" max="10" value="0" /></label>
+          <label class="wide"
+            >Varnish mode<select name="glossMode">
+              <option value="opacity">Opacity mask</option>
+              <option value="nonwhite">Non-white ink</option>
+              <option value="flood">Solid flood</option>
+            </select></label
+          >
+          <label
             >Ink limit %<input name="limit" type="number" value="300" /></label
           ><label
-            >Tone gamma<input name="gamma" type="number" value="1"
+            >Tone gamma<input name="gamma" type="number" step="0.05" value="1"
           /></label>
+          <label class="wide"
+            >Halftone / screening<select name="halftone">
+              <option value="none">Continuous tone (8-bit)</option>
+              <option value="floyd">Floyd-Steinberg FM (error diffusion)</option>
+              <option value="bayer8">Ordered 8×8 (64 levels)</option>
+              <option value="bayer4">Ordered 4×4 (legacy)</option>
+            </select></label
+          >
           <label class="wide"
             ><input type="checkbox" name="screen" /> Ordered screen ·
             binary</label
           >
+          <label class="wide"
+            ><input type="checkbox" name="preserveBlack" /> Preserve pure black (100% K)</label
+          >
+          <details class="wide subpanel">
+            <summary>Per-channel ink limits (%)</summary>
+            <div class="grid3">
+              <label>C<input name="limitC" type="number" min="0" max="100" value="100" /></label>
+              <label>M<input name="limitM" type="number" min="0" max="100" value="100" /></label>
+              <label>Y<input name="limitY" type="number" min="0" max="100" value="100" /></label>
+              <label>K<input name="limitK" type="number" min="0" max="100" value="100" /></label>
+              <label>W<input name="limitWhite" type="number" min="0" max="100" value="100" /></label>
+              <label>V<input name="limitVarnish" type="number" min="0" max="100" value="100" /></label>
+            </div>
+          </details>
+          <details class="wide subpanel" id="nestSection">
+            <summary>Gang sheet / Nesting (<span id="nestCount">0</span>)</summary>
+            <div class="nest-actions">
+              <button type="button" id="nestAdd" class="tiny">＋ Add current</button>
+              <button type="button" id="nestClear" class="tiny">Clear</button>
+            </div>
+            <div id="nestList"></div>
+            <div id="nestStats" class="info"></div>
+            <button type="button" id="nestQueue" class="wide" disabled>Queue nested sheet</button>
+          </details>
           <label class="wide"
             >OEM profile library<select id="library">
               <option value="">Choose a machine profile</option>

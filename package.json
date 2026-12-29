@@ -1,7 +1,7 @@
 {
   "name": "omega-rip",
   "productName": "Omega RIP & Print Pro",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "main": "main.cjs",
   "private": true,
   "scripts": {
@@ -32,11 +32,16 @@
       "layout.js",
       "index.html",
       "README.md",
+      "DRIVER-COMPATIBILITY.md",
       "omega-driver.exe",
       "output.cjs",
+      "pdf-export.cjs",
       "routing.cjs",
       "omega-raw.exe",
-      "profiles.json"
+      "profiles.json",
+      "machines.json",
+      "machines.cjs",
+      "discover.cjs"
     ]
   },
   "dependencies": {

@@ -1,6 +1,6 @@
 Unicode true
 Name "Omega RIP & Print Pro"
-OutFile "dist/Omega-RIP-0.3.0-Setup.exe"
+OutFile "dist/Omega-RIP-0.4.0-Setup.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\Programs\Omega RIP and Print Pro"
 SetCompressor /FINAL zlib
@@ -13,7 +13,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\Omega RIP and Print Pro.lnk" "$INSTDIR\runtime\OmegaRIP.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmegaRIP" "DisplayName" "Omega RIP & Print Pro"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmegaRIP" "DisplayVersion" "0.3.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmegaRIP" "DisplayVersion" "0.4.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\OmegaRIP" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"

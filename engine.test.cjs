@@ -293,3 +293,184 @@ test("a damaged last panel prevents opening the first panel", async (t) => {
   );
   assert.equal(contacted, false);
 });
+
+test("Floyd-Steinberg FM screening, Bayer-8, preserveBlack and per-channel limits", async (t) => {
+  const d = dir(t),
+    file = path.join(d, "grad.png");
+  const w = 64,
+    h = 40;
+  const raw = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      raw[i] = 0;
+      raw[i + 1] = 0;
+      raw[i + 2] = 0;
+      raw[i + 3] = 255;
+    }
+  }
+  await sharp(raw, { raw: { width: w, height: h, channels: 4 } })
+    .png()
+    .toFile(file);
+
+  const pbDir = dir(t);
+  await rip(
+    file,
+    {
+      ...s,
+      mode: "Flex",
+      bed: 0,
+      preserveBlack: true,
+      channelLimits: { C: 80, M: 80, Y: 80, K: 90 },
+    },
+    pbDir,
+  );
+  for (const ch of ["C", "M", "Y"]) {
+    const buf = fs.readFileSync(path.join(pbDir, "1-" + ch + ".tif")).subarray(160);
+    assert.ok(buf.every((v) => v === 0), ch + " should be 0 when preserveBlack is true");
+  }
+  const kBuf = fs.readFileSync(path.join(pbDir, "1-K.tif")).subarray(160);
+  assert.ok(kBuf.every((v) => v === Math.round(255 * 0.9)));
+
+  const fmDir = dir(t);
+  const gray = Buffer.alloc(64 * 64 * 4);
+  for (let i = 0; i < gray.length; i += 4) {
+    gray[i] = 128;
+    gray[i + 1] = 128;
+    gray[i + 2] = 128;
+    gray[i + 3] = 255;
+  }
+  const grayFile = path.join(d, "gray.png");
+  await sharp(gray, { raw: { width: 64, height: 64, channels: 4 } })
+    .png()
+    .toFile(grayFile);
+  await rip(
+    grayFile,
+    { ...s, mode: "Flex", bed: 0, halftone: "floyd", colorBar: true },
+    fmDir,
+  );
+  const fmK = fs.readFileSync(path.join(fmDir, "1-K.tif")).subarray(160);
+  assert.deepEqual([...new Set(fmK)].sort(), [0, 255]);
+
+  const b8Dir = dir(t);
+  await rip(grayFile, { ...s, mode: "Flex", bed: 0, halftone: "bayer8" }, b8Dir);
+  const b8K = fs.readFileSync(path.join(b8Dir, "1-K.tif")).subarray(160);
+  assert.deepEqual([...new Set(b8K)].sort(), [0, 255]);
+});
+
+test("UV non-white auto-knockout and morphological white choke", async (t) => {
+  const d = dir(t),
+    file = path.join(d, "box.png");
+  const w = 20,
+    h = 20;
+  const raw = Buffer.alloc(w * h * 4, 255);
+  for (let y = 5; y < 15; y++) {
+    for (let x = 5; x < 15; x++) {
+      const i = (y * w + x) * 4;
+      raw[i] = 220;
+      raw[i + 1] = 20;
+      raw[i + 2] = 20;
+      raw[i + 3] = 255;
+    }
+  }
+  await sharp(raw, { raw: { width: w, height: h, channels: 4 } })
+    .png()
+    .toFile(file);
+
+  const dpi = 72;
+  const mm = (20 * 25.4) / dpi;
+  const noChoke = dir(t);
+  await rip(
+    file,
+    {
+      ...s,
+      mode: "UV DTF",
+      dpi,
+      size: mm,
+      width: mm,
+      bed: mm,
+      whiteMode: "nonwhite",
+      whiteChoke: 0,
+    },
+    noChoke,
+  );
+  const w0 = fs.readFileSync(path.join(noChoke, "1-White.tif")).subarray(160);
+  assert.equal(w0[0], 0, "Opaque white background should knock out");
+  assert.equal(w0[10 * 20 + 10], 255, "Colored center should receive white");
+
+  const choked = dir(t);
+  await rip(
+    file,
+    {
+      ...s,
+      mode: "UV DTF",
+      dpi,
+      size: mm,
+      width: mm,
+      bed: mm,
+      whiteMode: "nonwhite",
+      whiteChoke: 2,
+    },
+    choked,
+  );
+  const wc = fs.readFileSync(path.join(choked, "1-White.tif")).subarray(160);
+  assert.equal(wc.length, w * h);
+  assert.equal(wc[5 * 20 + 5], 0, "Outer edge should be eroded by 2px choke");
+  assert.equal(wc[6 * 20 + 6], 0, "Second pixel inward should be eroded by 2px choke");
+  assert.equal(wc[10 * 20 + 10], 255, "Deep interior should remain solid white");
+});
+
+test("nestLayout and ripNest pack multiple artworks with verified plates", async (t) => {
+  const { nestLayout } = require("./layout.js");
+  const { ripNest } = require("./engine.cjs");
+  const d = dir(t);
+  const f1 = path.join(d, "a.png");
+  const f2 = path.join(d, "b.png");
+  await sharp({
+    create: { width: 10, height: 10, channels: 4, background: { r: 255, g: 0, b: 0, alpha: 1 } },
+  }).png().toFile(f1);
+  await sharp({
+    create: { width: 20, height: 10, channels: 4, background: { r: 0, g: 0, b: 255, alpha: 1 } },
+  }).png().toFile(f2);
+
+  const settings = { ...s, mode: "UV DTF", width: 100, bed: 0, gap: 2, dpi: 72 };
+  const nested = nestLayout(settings, [
+    { file: f1, name: "Square", aspect: 1, size: 30, copies: 2, allowRotate: true },
+    { file: f2, name: "Rect", aspect: 0.5, size: 40, copies: 2, allowRotate: true },
+  ]);
+  assert.equal(nested.pages.length, 1);
+  assert.equal(nested.pages[0].items.length, 4);
+  assert.ok(nested.utilization > 0.3 && nested.utilization <= 1);
+
+  const outDir = dir(t);
+  const cov = await ripNest(
+    [
+      { file: f1, name: "Square", size: 30, copies: 2, allowRotate: true },
+      { file: f2, name: "Rect", size: 40, copies: 2, allowRotate: true },
+    ],
+    settings,
+    outDir,
+  );
+  assert.ok(cov.White > 0);
+  const report = JSON.parse(fs.readFileSync(path.join(outDir, "job.json"), "utf8"));
+  assert.equal(report.nested, true);
+  assert.equal(report.raster.length, 1);
+});
+
+test("inspect returns native physical dimensions and alpha diagnostics", async (t) => {
+  const d = dir(t);
+  const file = path.join(d, "dpi.png");
+  await sharp({
+    create: { width: 300, height: 150, channels: 4, background: { r: 10, g: 20, b: 30, alpha: 0.5 } },
+  })
+    .withMetadata({ density: 300 })
+    .png()
+    .toFile(file);
+  const info = await inspect(file);
+  assert.equal(info.pixelWidth, 300);
+  assert.equal(info.pixelHeight, 150);
+  assert.equal(info.sourceDpi, 300);
+  assert.equal(info.physicalWidthMm, 25.4);
+  assert.equal(info.physicalHeightMm, 12.7);
+  assert.equal(info.hasAlpha, true);
+});

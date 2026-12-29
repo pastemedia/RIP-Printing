@@ -8,38 +8,56 @@ const {
 } = require("electron");
 const path = require("node:path"),
   fs = require("node:fs"),
-  { randomUUID } = require("node:crypto");
+  { randomUUID, createHash } = require("node:crypto");
 const { DatabaseSync } = require("node:sqlite");
 let win,
   db,
   root,
+  adaptersDir,
   active,
   held = true;
 const jobs = [];
 const profiles = require("./profiles.json");
-const { createHash } = require("node:crypto");
+const {
+  builtinMachines,
+  listMachines,
+  validateMachine,
+  BUILTIN_DRIVER_URLS,
+} = require("./machines.cjs");
+const { discoverAdapters } = require("./controller.cjs");
+const { discoverAll, provisionDetectedMachine } = require("./discover.cjs");
+const { submitRaw, sendPanels } = require("./routing.cjs");
 let packFolder;
 
-const { submitRaw, sendPanels } = require("./routing.cjs");
+const ASSET_RE = /^[a-f0-9-]{36}\.(png|jpe?g|tiff?|eps|pdf|icc|icm)$/;
+const ADAPTER_NAME_RE = /^[A-Za-z0-9._-]+\.adapter\.cjs$/;
+
 const asset = (id) => {
-  if (
-    typeof id !== "string" ||
-    !/^[a-f0-9-]{36}\.(png|jpe?g|tiff?|eps|pdf|icc|icm)$/.test(id)
-  )
+  if (typeof id !== "string" || !ASSET_RE.test(id))
     throw Error("Invalid asset");
   return path.join(root, id);
 };
+
+function customMachines() {
+  return db
+    .prepare("SELECT data FROM machines ORDER BY rowid")
+    .all()
+    .map((r) => JSON.parse(r.data));
+}
+
 function send() {
   if (win && !win.isDestroyed())
     win.webContents.send("jobs", { held, jobs: [...jobs].reverse() });
 }
+
+// Preserve original rowid order on updates so queue order never scrambles across restarts.
 function save(j) {
-  db.prepare("INSERT OR REPLACE INTO jobs VALUES (?,?)").run(
-    j.id,
-    JSON.stringify(j),
-  );
+  db.prepare(
+    "INSERT INTO jobs (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+  ).run(j.id, JSON.stringify(j));
   send();
 }
+
 function task(payload, handle) {
   return new Promise((resolve, reject) => {
     const child = utilityProcess.fork(path.join(__dirname, "worker.cjs"));
@@ -47,7 +65,7 @@ function task(payload, handle) {
     child.on("exit", (code) => reject(Error("Worker stopped (" + code + ")")));
     child.on("message", (m) => {
       if (m.progress != null) {
-        handle.job.progress = m.progress;
+        if (handle?.job) handle.job.progress = m.progress;
         send();
         return;
       }
@@ -58,6 +76,7 @@ function task(payload, handle) {
     child.postMessage(payload);
   });
 }
+
 async function run() {
   if (active || held) return;
   const j = jobs.find((x) => x.status === "Queued");
@@ -68,12 +87,21 @@ async function run() {
   const temp = path.join(root, j.id + ".partial");
   try {
     fs.mkdirSync(temp);
-    const settings = { ...j.settings };
+    const settings = structuredClone(j.settings);
     if (settings.profile) settings.profile = asset(settings.profile);
-    const coverage = await task(
-      { file: asset(j.file), dir: temp, settings },
-      handle,
-    );
+    let coverage;
+    if (Array.isArray(j.nestItems) && j.nestItems.length) {
+      const items = j.nestItems.map((it) => ({
+        ...it,
+        file: asset(it.file),
+      }));
+      coverage = await task({ nest: { items, settings, dir: temp } }, handle);
+    } else {
+      coverage = await task(
+        { file: asset(j.file), dir: temp, settings },
+        handle,
+      );
+    }
     if (handle.cancel) throw Error("Cancelled");
     fs.renameSync(temp, path.join(root, j.id));
     j.coverage = coverage;
@@ -88,14 +116,33 @@ async function run() {
     run();
   }
 }
-function enqueue({ file, name, settings }) {
-  asset(file);
-  if (settings.profile) asset(settings.profile);
+
+function enqueue({ file, name, settings, nestItems }) {
+  const clonedSettings = structuredClone(settings);
+  if (clonedSettings.profile) asset(clonedSettings.profile);
+  let cleanedNest = null;
+  if (Array.isArray(nestItems) && nestItems.length) {
+    cleanedNest = nestItems.map((it) => {
+      asset(it.file);
+      return {
+        file: it.file,
+        name: String(it.name || "Artwork"),
+        page: Number(it.page) || 1,
+        size: Number(it.size),
+        copies: Number(it.copies) || 1,
+        turn: Boolean(it.turn),
+        allowRotate: Boolean(it.allowRotate),
+      };
+    });
+  } else {
+    asset(file);
+  }
   const j = {
     id: randomUUID(),
     name,
-    file,
-    settings,
+    file: cleanedNest ? cleanedNest[0].file : file,
+    nestItems: cleanedNest,
+    settings: clonedSettings,
     status: "Queued",
     progress: 0,
   };
@@ -103,6 +150,7 @@ function enqueue({ file, name, settings }) {
   save(j);
   run();
 }
+
 async function proof(j) {
   const w = new BrowserWindow({
     show: false,
@@ -124,8 +172,165 @@ async function proof(j) {
     w.destroy();
   }
 }
+
+async function cleanupSpool() {
+  const keep = new Set();
+  for (const j of jobs) {
+    if (j.file) keep.add(j.file);
+    if (j.settings?.profile) keep.add(j.settings.profile);
+    if (Array.isArray(j.nestItems)) {
+      for (const it of j.nestItems) {
+        if (it.file) keep.add(it.file);
+      }
+    }
+  }
+  for (const row of db.prepare("SELECT data FROM presets").all()) {
+    try {
+      const p = JSON.parse(row.data);
+      if (p?.profile) keep.add(p.profile);
+    } catch {}
+  }
+  // Keep converted .eps.pdf caches for retained .eps files.
+  for (const f of [...keep]) {
+    if (f.endsWith(".eps")) keep.add(f + ".pdf");
+  }
+  let removedFiles = 0;
+  let freedBytes = 0;
+  const entries = await fs.promises.readdir(root, { withFileTypes: true });
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const name = entry.name;
+    const isAsset = ASSET_RE.test(name);
+    const isEpsCache =
+      name.endsWith(".eps.pdf") && ASSET_RE.test(name.slice(0, -4));
+    if (!isAsset && !isEpsCache) continue;
+    if (keep.has(name)) continue;
+    const full = path.join(root, name);
+    try {
+      const st = await fs.promises.stat(full);
+      await fs.promises.unlink(full);
+      removedFiles++;
+      freedBytes += st.size;
+    } catch {}
+  }
+  return { removedFiles, freedBytes };
+}
+
 async function dispatch(event, cmd, arg) {
   if (event.sender !== win.webContents) throw Error("Invalid origin");
+
+  if (cmd === "listMachines") return listMachines(customMachines(), arg || null);
+  if (cmd === "saveMachine") {
+    const valid = validateMachine({ ...arg, custom: true });
+    db.prepare(
+      "INSERT INTO machines (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+    ).run(valid.id, JSON.stringify(valid));
+    return listMachines(customMachines());
+  }
+  if (cmd === "deleteMachine") {
+    if (typeof arg !== "string" || !arg) throw Error("Invalid machine ID");
+    db.prepare("DELETE FROM machines WHERE id = ?").run(arg);
+    return listMachines(customMachines());
+  }
+  if (cmd === "openDriverUrl") {
+    if (typeof arg !== "string" || !arg) throw Error("Invalid machine ID");
+    const m = listMachines(customMachines()).find((x) => x.id === arg);
+    if (!m || !m.driverUrl || !BUILTIN_DRIVER_URLS.has(m.driverUrl))
+      throw Error("No verified official driver URL available for this machine");
+    return shell.openExternal(m.driverUrl);
+  }
+  if (cmd === "detectMachines") {
+    const target =
+      typeof arg?.target === "string" ? arg.target.trim().slice(0, 64) : "";
+    const windowsPrinters = await win.webContents
+      .getPrintersAsync()
+      .catch(() => []);
+    return discoverAll({
+      usb: arg?.usb !== false,
+      lan: arg?.lan !== false,
+      target,
+      windowsPrinters,
+      machines: listMachines(customMachines()),
+    });
+  }
+  if (cmd === "installDetectedMachine") {
+    if (!arg || typeof arg !== "object")
+      throw Error("Invalid detected device");
+    const windowsPrinters = await win.webContents
+      .getPrintersAsync()
+      .catch(() => []);
+    const res = await provisionDetectedMachine(arg, {
+      spoolRoot: root,
+      machines: listMachines(customMachines()),
+      windowsPrinters,
+    });
+    db.prepare(
+      "INSERT INTO machines (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
+    ).run(res.machine.id, JSON.stringify(res.machine));
+    // Create a default workflow preset only if none exists so existing shop presets are never overwritten.
+    db.prepare("INSERT OR IGNORE INTO presets (mode, data) VALUES (?, ?)").run(
+      res.machine.mode,
+      JSON.stringify({
+        mode: res.machine.mode,
+        machineId: res.machine.id,
+        media: res.machine.media,
+        width: res.machine.width,
+        bed: res.machine.bed,
+        dpi: res.machine.defaultDpi,
+        white: res.machine.white,
+        gloss: res.machine.gloss,
+        mirror: res.machine.mirror,
+        passes: res.machine.passes,
+      }),
+    );
+    return { ...res, machines: listMachines(customMachines()) };
+  }
+  if (cmd === "openMachineFolder") {
+    if (typeof arg !== "string" || !arg) throw Error("Invalid machine ID");
+    const m = listMachines(customMachines()).find((x) => x.id === arg);
+    if (!m || !m.hotFolder)
+      throw Error("No hot folder configured for this machine");
+    const allowedRoot = path.resolve(root, "machines") + path.sep;
+    const resolved = path.resolve(m.hotFolder);
+    if (!resolved.startsWith(allowedRoot))
+      throw Error("Machine hot folder is outside managed spool directory");
+    await fs.promises.mkdir(resolved, { recursive: true });
+    return shell.openPath(resolved);
+  }
+
+  if (cmd === "listAdapters") return discoverAdapters(adaptersDir);
+  if (cmd === "openAdapters") {
+    await fs.promises.mkdir(adaptersDir, { recursive: true });
+    return shell.openPath(adaptersDir);
+  }
+  if (cmd === "runAdapter") {
+    const job = jobs.find((x) => x.id === arg?.id);
+    if (!job || job.status !== "Ready" || job.printing)
+      throw Error("Job unavailable");
+    if (
+      typeof arg?.file !== "string" ||
+      !ADAPTER_NAME_RE.test(arg.file)
+    )
+      throw Error("Invalid adapter file");
+    const adapterPath = path.resolve(adaptersDir, arg.file);
+    if (!adapterPath.startsWith(path.resolve(adaptersDir) + path.sep))
+      throw Error("Invalid adapter path");
+    job.printing = true;
+    send();
+    try {
+      const res = await task({
+        transfer: { folder: path.join(root, job.id), adapterPath },
+      });
+      job.outputStatus = "Adapter completed: " + String(res ?? "OK");
+      return job.outputStatus;
+    } finally {
+      job.printing = false;
+      save(job);
+    }
+  }
+
+  if (cmd === "cleanupSpool") return cleanupSpool();
+
   if (cmd === "profileList") return profiles.filter((p) => p.mode === arg);
   if (cmd === "profilePack") {
     const entry = profiles.find(
@@ -177,7 +382,12 @@ async function dispatch(event, cmd, arg) {
         native: {
           source,
           expected: job.settings,
-          options: { order: arg.order, vertical: arg.vertical },
+          options: {
+            order: arg.order,
+            vertical: arg.vertical,
+            screening: arg.screening || "bayer4",
+            drops: arg.drops,
+          },
         },
       });
       job.rasterDir = output;
@@ -190,13 +400,34 @@ async function dispatch(event, cmd, arg) {
   if (cmd === "deliver") {
     const job = jobs.find((x) => x.id === arg.id);
     if (!job) throw Error("Unknown job");
-    return sendPanels(win, dialog, job, root, task, save, arg.vendor);
+    const machine = job.settings?.machineId
+      ? listMachines(customMachines()).find((x) => x.id === job.settings.machineId)
+      : null;
+    const exportOpts = {
+      format: arg.format === "pdf" ? "pdf" : "tiff",
+      spotNames: arg.spotNames,
+      spotPolarity: arg.spotPolarity,
+      iccPath:
+        arg.embedIcc && job.settings?.profile
+          ? asset(job.settings.profile)
+          : null,
+      defaultPath: machine?.hotFolder || undefined,
+    };
+    return sendPanels(
+      win,
+      dialog,
+      job,
+      root,
+      task,
+      save,
+      arg.vendor,
+      exportOpts,
+    );
   }
   if (cmd === "savePreset") {
-    db.prepare("INSERT OR REPLACE INTO presets VALUES (?,?)").run(
-      arg.mode,
-      JSON.stringify(arg),
-    );
+    db.prepare(
+      "INSERT INTO presets (mode, data) VALUES (?, ?) ON CONFLICT(mode) DO UPDATE SET data = excluded.data",
+    ).run(arg.mode, JSON.stringify(arg));
     return;
   }
   if (cmd === "loadPreset")
@@ -225,6 +456,29 @@ async function dispatch(event, cmd, arg) {
   }
   if (cmd === "inspect") return task({ file: asset(arg.file), page: arg.page });
   if (cmd === "queue") return enqueue(arg);
+  if (cmd === "queueNest") {
+    if (!Array.isArray(arg?.items) || !arg.items.length)
+      throw Error("Add at least one artwork to nest");
+    return enqueue({
+      name: arg.name || "Gang Sheet (" + arg.items.length + " items)",
+      nestItems: arg.items,
+      settings: arg.settings,
+    });
+  }
+  if (cmd === "queuePages") {
+    const from = Math.max(1, Math.floor(Number(arg?.from) || 1));
+    const to = Math.floor(Number(arg?.to) || from);
+    if (to < from || to - from + 1 > 100)
+      throw Error("Select a page range of 1 to 100 pages");
+    for (let p = from; p <= to; p++) {
+      enqueue({
+        file: arg.file,
+        name: arg.name + " (p." + p + ")",
+        settings: { ...structuredClone(arg.settings), page: p },
+      });
+    }
+    return to - from + 1;
+  }
   if (cmd === "hold") {
     held = !!arg;
     send();
@@ -246,7 +500,7 @@ async function dispatch(event, cmd, arg) {
       message: "Remove this queue entry and its generated output?",
       detail:
         j.name +
-        " · Imported source and profiles will remain in local storage.",
+        " · Imported source and profiles will remain in local storage until spool cleanup.",
     });
     if (response.response === 1 && jobs.includes(j) && !j.printing) {
       await fs.promises.rm(path.join(root, j.id), {
@@ -259,7 +513,13 @@ async function dispatch(event, cmd, arg) {
     }
     return;
   }
-  if (cmd === "repeat") return enqueue(j);
+  if (cmd === "repeat")
+    return enqueue({
+      file: j.file,
+      name: j.name,
+      settings: structuredClone(j.settings),
+      nestItems: j.nestItems ? structuredClone(j.nestItems) : undefined,
+    });
   if (cmd === "cancel") {
     if (active?.job === j) {
       active.cancel = true;
@@ -305,16 +565,28 @@ async function dispatch(event, cmd, arg) {
     if (cmd === "proof") return proof(j);
   }
 }
-if (!app.requestSingleInstanceLock()) app.quit();
-else
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
   app.whenReady().then(() => {
     root = path.join(app.getPath("userData"), "spool");
+    adaptersDir = path.join(root, "adapters");
     fs.mkdirSync(root, { recursive: true });
     db = new DatabaseSync(path.join(root, "queue.sqlite"));
     db.exec(
       "CREATE TABLE IF NOT EXISTS presets(mode TEXT PRIMARY KEY,data TEXT)",
     );
     db.exec("CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,data TEXT)");
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS machines(id TEXT PRIMARY KEY,data TEXT)",
+    );
     for (const r of db.prepare("SELECT data FROM jobs ORDER BY rowid").all()) {
       const j = JSON.parse(r.data);
       j.printing = false;
@@ -346,4 +618,5 @@ else
     win.webContents.on("will-navigate", (e) => e.preventDefault());
     win.loadFile("index.html");
   });
+}
 app.on("window-all-closed", () => app.quit());
